@@ -1,8 +1,8 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { CodeBuildClient } from "@aws-sdk/client-codebuild";
+import { CodePipelineClient } from "@aws-sdk/client-codepipeline";
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import type { LambdaFunctionURLEvent } from "aws-lambda";
-import { codeBuildRebuildTrigger } from "./codebuild-rebuild-trigger.js";
+import { pipelineRebuildTrigger } from "./pipeline-rebuild-trigger.js";
 
 /** The header the Contentful webhook sends the shared secret in (infra/README.md). */
 export const SECRET_HEADER = "x-lab-webhook-secret";
@@ -22,16 +22,15 @@ export interface RebuildRequest {
   topic: string;
 }
 
-/** `started`: a new Rebuild. `coalesced`: a Rebuild that hasn't fetched content yet will include this publish. */
+/** A Rebuild was requested; `buildId` is the pipeline execution id. */
 export interface RebuildOutcome {
-  status: "started" | "coalesced";
+  status: "started";
   buildId: string;
 }
 
 /**
- * Starts a Rebuild, or folds the request into one already on its way. The only thing the
- * webhook knows about the rebuild mechanism: this branch implements it with CodeBuild
- * (`codebuild-rebuild-trigger.ts`); a GitHub Actions or CodePipeline variant swaps it.
+ * Starts a Rebuild. The only thing the webhook knows about the rebuild mechanism: this
+ * branch implements it with a CodePipeline execution (`pipeline-rebuild-trigger.ts`).
  */
 export interface RebuildTrigger {
   requestRebuild(request: RebuildRequest): Promise<RebuildOutcome>;
@@ -112,6 +111,6 @@ function fromEnvironment(): Handler {
 
   return createHandler({
     webhookSecret,
-    trigger: codeBuildRebuildTrigger(new CodeBuildClient({}), requiredEnv("PROJECT_NAME")),
+    trigger: pipelineRebuildTrigger(new CodePipelineClient({}), requiredEnv("PIPELINE_NAME")),
   });
 }

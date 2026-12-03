@@ -13,7 +13,7 @@
     "constructs": "^10.8.1"
   },
   "devDependencies": {
-    "@aws-sdk/client-codebuild": "^3.700.0",
+    "@aws-sdk/client-codepipeline": "^3.1184.0",
     "@aws-sdk/client-secrets-manager": "^3.700.0",
     "@types/aws-lambda": "^8.10.145",
     "@types/node": "^22.10.0",

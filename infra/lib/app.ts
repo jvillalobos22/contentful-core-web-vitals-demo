@@ -46,7 +46,8 @@ export function defineStacks(app: App, { siteDir, env: processEnv = process.env 
   const site = new SiteStack(app, "LabDemoSiteStack", { env, budgetAlertEmail, siteDir });
 
   // S3 archive until the repo is on GitHub (infra/README.md). Then:
-  // { kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }
+  // { kind: "github", connectionArn: "<CodeStar connection ARN>", owner: "jvillalobos22",
+  //   repo: "contentful-page-builder-demo", branch: "main" }
   const source: RebuildSource = { kind: "s3" };
 
   // Strong cross-stack references to the bucket, distribution and secrets.
