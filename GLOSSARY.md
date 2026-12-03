@@ -2,8 +2,7 @@
 
 - **Page**: a Contentful `page` entry: title, slug, SEO, and an ordered list of Sections. Rendered at `/lab/<slug>/`; the **landing Page** has slug `lab` and is served at `/lab/`. _Avoid_: screen, view.
 - **Section**: one block of a Page (`sectionHero`, `sectionFeatureGrid`, `sectionCaseStudyList`, `sectionRichText`, `sectionMedia`, `sectionMetrics`, `sectionCta`). Order in the Page's `sections` field is render order. _Avoid_: module, widget, component (in prose about content).
-- **Block Registry**: the map from a Section's content type to the module of the React component that renders it, loaded only for Sections a Page has. An unknown type renders nothing in production and a visible warning in Preview.
-- **Island**: a client component a block loads with `next/dynamic`, so only Pages that render it fetch its JavaScript (the tabs of a Metrics Section with layout `tabs`). _Avoid_: widget.
+- **Block Registry**: the map from a Section's content type to the React component that renders it. An unknown type renders nothing in production and a visible warning in Preview.
 - **Case Study**: a `caseStudy` entry with its own route `/lab/work/<slug>`. _Avoid_: project (the portfolio's markdown name), post.
 - **Shared Block**: `featureItem`, `metric`, `cta`: small entries referenced by Sections.
 - **Content Source**: the interface the site reads content through at build time. Two implementations: **Contentful Source** (real API) and **Fixture Source** (local data with the same shape). _Avoid_: provider, adapter, repository.

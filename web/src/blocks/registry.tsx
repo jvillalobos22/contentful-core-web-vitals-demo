@@ -1,11 +1,10 @@
-// The Block Registry: each Section content type maps to the module of the server component that
-// renders it, loaded only when a Page has that Section. A block that needs interaction loads its
-// client component as an island (see metrics.tsx). Adding a Section type means adding it to the
-// Section union in content/types.ts, a module here and a row; the mapped type makes a missing row
-// a type error.
+// The Block Registry: each Section content type maps to the server component that renders it.
+// Adding a Section type means adding it to the Section union in content/types.ts and a row here;
+// the mapped type makes a missing row a type error.
 import type { ReactNode } from "react";
 import type { KnownSection, Locale, Section, SectionType } from "@/content/types";
 import { strings } from "@/lib/strings";
+import { CaseStudyListBlock, CtaBlock, FeatureGridBlock, HeroBlock, MediaBlock, MetricsBlock, RichTextBlock } from "./sections";
 
 export interface BlockProps<T extends SectionType> {
   section: Extract<KnownSection, { type: T }>;
@@ -14,21 +13,19 @@ export interface BlockProps<T extends SectionType> {
   isFirst: boolean;
 }
 
-type BlockModule<T extends SectionType> = { default: (props: BlockProps<T>) => ReactNode };
-
-export const BLOCK_REGISTRY: { [T in SectionType]: () => Promise<BlockModule<T>> } = {
-  sectionHero: () => import("./hero"),
-  sectionFeatureGrid: () => import("./feature-grid"),
-  sectionCaseStudyList: () => import("./case-study-list"),
-  sectionRichText: () => import("./rich-text"),
-  sectionMedia: () => import("./media"),
-  sectionMetrics: () => import("./metrics"),
-  sectionCta: () => import("./cta"),
+export const BLOCK_REGISTRY: { [T in SectionType]: (props: BlockProps<T>) => ReactNode } = {
+  sectionHero: HeroBlock,
+  sectionFeatureGrid: FeatureGridBlock,
+  sectionCaseStudyList: CaseStudyListBlock,
+  sectionRichText: RichTextBlock,
+  sectionMedia: MediaBlock,
+  sectionMetrics: MetricsBlock,
+  sectionCta: CtaBlock,
 };
 
 const isPreview = () => process.env.NEXT_PUBLIC_PREVIEW === "1";
 
-export async function SectionBlock({ section, locale, isFirst }: { section: Section; locale: Locale; isFirst: boolean }) {
+export function SectionBlock({ section, locale, isFirst }: { section: Section; locale: Locale; isFirst: boolean }) {
   if (section.type === "unknown") {
     if (!isPreview()) return null;
     return (
@@ -37,6 +34,6 @@ export async function SectionBlock({ section, locale, isFirst }: { section: Sect
       </div>
     );
   }
-  const { default: Block } = (await BLOCK_REGISTRY[section.type]()) as BlockModule<SectionType>;
+  const Block = BLOCK_REGISTRY[section.type] as (props: BlockProps<SectionType>) => ReactNode;
   return <Block section={section} locale={locale} isFirst={isFirst} />;
 }
