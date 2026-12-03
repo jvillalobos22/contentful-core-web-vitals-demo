@@ -11,6 +11,7 @@ import {
   FunctionRuntime,
   HeadersFrameOption,
   HeadersReferrerPolicy,
+  type ResponseCustomHeader,
   ResponseHeadersPolicy,
   ViewerProtocolPolicy,
 } from "aws-cdk-lib/aws-cloudfront";
@@ -33,6 +34,8 @@ export const STATIC_ASSETS_PATH = "_next/static/*";
  * bounds staleness when something writes the bucket without invalidating.
  */
 export const HTML_EDGE_TTL = Duration.minutes(5);
+/** `X-Robots-Tag` on every Preview response, so drafts stay out of search even if a page's meta is missing. */
+export const PREVIEW_ROBOTS = "noindex, nofollow";
 /** Next's static export writes its not-found page here. */
 export const NOT_FOUND_PAGE = "/404.html";
 
@@ -51,6 +54,10 @@ export interface SiteStackProps extends StackProps {
  * plus a monthly cost budget. Rebuilds (`RebuildStack`) write the bucket and invalidate
  * the distribution; `cdk deploy` uploads the local `web/dist` once.
  *
+ * The Preview (ADR 0005) is a second bucket and distribution built the same way, sharing
+ * the cache policies and the page path function, with `X-Robots-Tag: noindex, nofollow`
+ * on every response. Only the Preview build (`RebuildStack`) writes it.
+ *
  * The distribution's construct id must never change: a replaced distribution gets a new
  * `cloudfront.net` name, and the Contentful webhook docs, links and measurements point at
  * the current one. A test locks its logical id.
@@ -64,38 +71,12 @@ export interface SiteStackProps extends StackProps {
 export class SiteStack extends Stack {
   readonly bucket: Bucket;
   readonly distribution: Distribution;
+  /** The Preview's own bucket and distribution: drafts, noindex, written only by the Preview build. */
+  readonly previewBucket: Bucket;
+  readonly previewDistribution: Distribution;
 
   constructor(scope: Construct, id: string, props: SiteStackProps) {
     super(scope, id, props);
-
-    // RETAIN (CDK's default, spelled out): the content is rebuildable, but deleting the
-    // stack shouldn't fail on a non-empty bucket or need an auto-delete custom resource.
-    // The portfolio's stack used DESTROY + autoDeleteObjects on a public website bucket;
-    // this bucket is private and only CloudFront reads it.
-    this.bucket = new Bucket(this, "SiteBucket", {
-      blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
-      encryption: BucketEncryption.S3_MANAGED,
-      enforceSSL: true,
-      removalPolicy: RemovalPolicy.RETAIN,
-    });
-
-    const origin = S3BucketOrigin.withOriginAccessControl(this.bucket);
-
-    const htmlHeaders = new ResponseHeadersPolicy(this, "HtmlHeaders", {
-      comment: "Pages revalidate on every load",
-      customHeadersBehavior: {
-        customHeaders: [{ header: "Cache-Control", value: NO_CACHE, override: true }],
-      },
-      securityHeadersBehavior: securityHeaders(),
-    });
-
-    const immutableHeaders = new ResponseHeadersPolicy(this, "ImmutableHeaders", {
-      comment: "Content-hashed Next assets never change",
-      customHeadersBehavior: {
-        customHeaders: [{ header: "Cache-Control", value: IMMUTABLE_ONE_YEAR, override: true }],
-      },
-      securityHeadersBehavior: securityHeaders(),
-    });
 
     const htmlCache = new CachePolicy(this, "HtmlCache", {
       comment: "Pages: short edge TTL, invalidated by every Rebuild",
@@ -123,38 +104,99 @@ export class SiteStack extends Stack {
       }),
     });
 
-    this.distribution = new Distribution(this, "SiteDistribution", {
-      comment: "Contentful page builder demo (/lab)",
-      defaultRootObject: "index.html",
-      defaultBehavior: {
-        origin,
-        viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
-        allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
-        cachePolicy: htmlCache,
-        responseHeadersPolicy: htmlHeaders,
-        compress: true,
-        functionAssociations: [{ function: pagePath, eventType: FunctionEventType.VIEWER_REQUEST }],
-      },
-      additionalBehaviors: {
-        [STATIC_ASSETS_PATH]: {
+    /**
+     * One hosted copy of the export: a private bucket, its response headers policies and a
+     * distribution, sharing the cache policies and the page path function above. The ids
+     * are passed in because the live site's are locked (class doc); `extraHeaders` go on
+     * every response.
+     */
+    const hostSite = (
+      ids: { bucket: string; htmlHeaders: string; immutableHeaders: string; distribution: string },
+      { comment, extraHeaders = [] }: { comment: string; extraHeaders?: ResponseCustomHeader[] },
+    ) => {
+      // RETAIN (CDK's default, spelled out): the content is rebuildable, but deleting the
+      // stack shouldn't fail on a non-empty bucket or need an auto-delete custom resource.
+      // The portfolio's stack used DESTROY + autoDeleteObjects on a public website bucket;
+      // this bucket is private and only CloudFront reads it.
+      const bucket = new Bucket(this, ids.bucket, {
+        blockPublicAccess: BlockPublicAccess.BLOCK_ALL,
+        encryption: BucketEncryption.S3_MANAGED,
+        enforceSSL: true,
+        removalPolicy: RemovalPolicy.RETAIN,
+      });
+
+      const origin = S3BucketOrigin.withOriginAccessControl(bucket);
+
+      const htmlHeaders = new ResponseHeadersPolicy(this, ids.htmlHeaders, {
+        comment: "Pages revalidate on every load",
+        customHeadersBehavior: {
+          customHeaders: [{ header: "Cache-Control", value: NO_CACHE, override: true }, ...extraHeaders],
+        },
+        securityHeadersBehavior: securityHeaders(),
+      });
+
+      const immutableHeaders = new ResponseHeadersPolicy(this, ids.immutableHeaders, {
+        comment: "Content-hashed Next assets never change",
+        customHeadersBehavior: {
+          customHeaders: [{ header: "Cache-Control", value: IMMUTABLE_ONE_YEAR, override: true }, ...extraHeaders],
+        },
+        securityHeadersBehavior: securityHeaders(),
+      });
+
+      const distribution = new Distribution(this, ids.distribution, {
+        comment,
+        defaultRootObject: "index.html",
+        defaultBehavior: {
           origin,
           viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
           allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
-          cachePolicy: immutableCache,
-          responseHeadersPolicy: immutableHeaders,
+          cachePolicy: htmlCache,
+          responseHeadersPolicy: htmlHeaders,
           compress: true,
+          functionAssociations: [{ function: pagePath, eventType: FunctionEventType.VIEWER_REQUEST }],
         },
+        additionalBehaviors: {
+          [STATIC_ASSETS_PATH]: {
+            origin,
+            viewerProtocolPolicy: ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+            allowedMethods: AllowedMethods.ALLOW_GET_HEAD,
+            cachePolicy: immutableCache,
+            responseHeadersPolicy: immutableHeaders,
+            compress: true,
+          },
+        },
+        // OAC can't list the bucket, so a missing object is a 403, not a 404. Both become
+        // the export's 404 page with a real 404 status. Distribution-wide is fine here
+        // (unlike the workout tracker): this distribution has no API behind it.
+        errorResponses: [403, 404].map((httpStatus) => ({
+          httpStatus,
+          responseHttpStatus: 404,
+          responsePagePath: NOT_FOUND_PAGE,
+          ttl: Duration.minutes(1),
+        })),
+      });
+      return { bucket, distribution };
+    };
+
+    ({ bucket: this.bucket, distribution: this.distribution } = hostSite(
+      { bucket: "SiteBucket", htmlHeaders: "HtmlHeaders", immutableHeaders: "ImmutableHeaders", distribution: "SiteDistribution" },
+      { comment: "Contentful page builder demo (/lab)" },
+    ));
+
+    // The Preview: drafts, so no search engine may index it, whatever the HTML says. Empty
+    // until the first Preview build; nothing deploys the local `web/dist` here.
+    ({ bucket: this.previewBucket, distribution: this.previewDistribution } = hostSite(
+      {
+        bucket: "PreviewBucket",
+        htmlHeaders: "PreviewHtmlHeaders",
+        immutableHeaders: "PreviewImmutableHeaders",
+        distribution: "PreviewDistribution",
       },
-      // OAC can't list the bucket, so a missing object is a 403, not a 404. Both become
-      // the export's 404 page with a real 404 status. Distribution-wide is fine here
-      // (unlike the workout tracker): this distribution has no API behind it.
-      errorResponses: [403, 404].map((httpStatus) => ({
-        httpStatus,
-        responseHttpStatus: 404,
-        responsePagePath: NOT_FOUND_PAGE,
-        ttl: Duration.minutes(1),
-      })),
-    });
+      {
+        comment: "Contentful page builder demo Preview (drafts, noindex)",
+        extraHeaders: [{ header: "X-Robots-Tag", value: PREVIEW_ROBOTS, override: true }],
+      },
+    ));
 
     // Uploads the local `web/dist` and invalidates everything. `prune: false` keeps the
     // previous build's `_next/static/*` for tabs still on old HTML. Its Lambda logs to an
@@ -210,6 +252,12 @@ export class SiteStack extends Stack {
     new CfnOutput(this, "DistributionDomainName", { value: this.distribution.distributionDomainName });
     new CfnOutput(this, "DistributionId", { value: this.distribution.distributionId });
     new CfnOutput(this, "BucketName", { value: this.bucket.bucketName });
+    new CfnOutput(this, "PreviewUrl", {
+      description: "The Preview's landing Page; paste its origin into Contentful's content preview URLs (infra/README.md)",
+      value: `https://${this.previewDistribution.distributionDomainName}/lab/`,
+    });
+    new CfnOutput(this, "PreviewDistributionId", { value: this.previewDistribution.distributionId });
+    new CfnOutput(this, "PreviewBucketName", { value: this.previewBucket.bucketName });
   }
 }
 

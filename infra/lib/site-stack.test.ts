@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Match, type Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
-import { HTML_EDGE_TTL, IMMUTABLE_ONE_YEAR, NO_CACHE, NOT_FOUND_PAGE, STATIC_ASSETS_PATH } from "./site-stack.js";
+import { HTML_EDGE_TTL, IMMUTABLE_ONE_YEAR, NO_CACHE, NOT_FOUND_PAGE, PREVIEW_ROBOTS, STATIC_ASSETS_PATH } from "./site-stack.js";
 import { refId, type Resource, TEST_BUDGET_EMAIL, templates } from "./test-app.js";
 
 const ONE_YEAR_SECONDS = 31_536_000;
@@ -15,9 +15,32 @@ const DISTRIBUTION_LOGICAL_ID = "SiteDistribution3FF9535D";
 
 const template = templates().site;
 
-function distributionConfig(t: Template): Record<string, any> {
-  const [distribution] = Object.values(t.findResources("AWS::CloudFront::Distribution")) as Resource[];
-  return distribution.Properties.DistributionConfig;
+interface Site {
+  name: string;
+  bucket: string;
+  distribution: string;
+}
+
+/** Logical ids of the live site's and the Preview's bucket and distribution. */
+function site(prefix: "Site" | "Preview", name: string): Site {
+  const only = (type: string, kind: string) => {
+    const ids = Object.keys(template.findResources(type)).filter((id) => id.startsWith(`${prefix}${kind}`));
+    expect(ids).toHaveLength(1);
+    return ids[0]!;
+  };
+  return { name, bucket: only("AWS::S3::Bucket", "Bucket"), distribution: only("AWS::CloudFront::Distribution", "Distribution") };
+}
+const LIVE = site("Site", "the live site");
+const PREVIEW = site("Preview", "the Preview");
+const SITES = [LIVE, PREVIEW];
+
+function distributionConfig(t: Template, of: Site = LIVE): Record<string, any> {
+  return (t.findResources("AWS::CloudFront::Distribution")[of.distribution] as Resource).Properties.DistributionConfig;
+}
+
+function behaviors(of: Site): any[] {
+  const config = distributionConfig(template, of);
+  return [config.DefaultCacheBehavior, ...config.CacheBehaviors];
 }
 
 function responseHeaders(t: Template, behavior: any) {
@@ -38,60 +61,61 @@ function edgeTtls(t: Template, behavior: any) {
   return { DefaultTTL, MinTTL, MaxTTL };
 }
 
-describe("SiteStack bucket", () => {
-  it("blocks all public access, has no website endpoint, and is retained", () => {
-    template.resourceCountIs("AWS::S3::Bucket", 1);
-    template.hasResource("AWS::S3::Bucket", {
-      DeletionPolicy: "Retain",
-      Properties: Match.objectLike({
-        PublicAccessBlockConfiguration: {
-          BlockPublicAcls: true,
-          BlockPublicPolicy: true,
-          IgnorePublicAcls: true,
-          RestrictPublicBuckets: true,
-        },
-        WebsiteConfiguration: Match.absent(),
-      }),
+describe("SiteStack buckets", () => {
+  it.each(SITES)("$name's blocks all public access, has no website endpoint, and is retained", (of) => {
+    template.resourceCountIs("AWS::S3::Bucket", 2);
+    const bucket = template.findResources("AWS::S3::Bucket")[of.bucket] as Resource;
+    expect(bucket.DeletionPolicy).toBe("Retain");
+    expect(bucket.Properties.PublicAccessBlockConfiguration).toEqual({
+      BlockPublicAcls: true,
+      BlockPublicPolicy: true,
+      IgnorePublicAcls: true,
+      RestrictPublicBuckets: true,
     });
+    expect(bucket.Properties.WebsiteConfiguration).toBeUndefined();
   });
 
-  it("is read only by CloudFront through Origin Access Control", () => {
-    template.resourceCountIs("AWS::CloudFront::OriginAccessControl", 1);
+  it.each(SITES)("$name's is read only by its own distribution, through Origin Access Control", (of) => {
+    template.resourceCountIs("AWS::CloudFront::OriginAccessControl", 2);
     template.hasResourceProperties("AWS::CloudFront::OriginAccessControl", {
       OriginAccessControlConfig: Match.objectLike({ OriginAccessControlOriginType: "s3", SigningBehavior: "always" }),
     });
-    const [policy] = Object.values(template.findResources("AWS::S3::BucketPolicy")) as Resource[];
+    const policy = (Object.values(template.findResources("AWS::S3::BucketPolicy")) as Resource[]).find(
+      (p) => refId(p.Properties.Bucket) === of.bucket,
+    );
     const allows = policy.Properties.PolicyDocument.Statement.filter((s: any) => s.Effect === "Allow");
     expect(allows).toHaveLength(1);
     expect(allows[0].Principal).toEqual({ Service: "cloudfront.amazonaws.com" });
     expect(allows[0].Action).toBe("s3:GetObject");
-    expect(allows[0].Condition.StringEquals["AWS:SourceArn"]).toBeDefined();
+    expect(JSON.stringify(allows[0].Condition.StringEquals["AWS:SourceArn"])).toContain(`{"Ref":"${of.distribution}"}`);
   });
 });
 
-describe("SiteStack distribution", () => {
-  it("keeps its logical id, so changes update it in place instead of replacing it", () => {
-    expect(Object.keys(template.findResources("AWS::CloudFront::Distribution"))).toEqual([DISTRIBUTION_LOGICAL_ID]);
+describe("SiteStack distributions", () => {
+  it("keeps the live one's logical id, so changes update it in place instead of replacing it", () => {
+    expect(LIVE.distribution).toBe(DISTRIBUTION_LOGICAL_ID);
+    expect(Object.keys(template.findResources("AWS::CloudFront::Distribution")).sort()).toEqual(
+      [DISTRIBUTION_LOGICAL_ID, PREVIEW.distribution].sort(),
+    );
   });
 
-  it("serves only its cloudfront.net name: no aliases, no certificate, no DNS", () => {
-    const config = distributionConfig(template);
+  it.each(SITES)("$name serves only its cloudfront.net name: no aliases, no certificate, no DNS", (of) => {
+    const config = distributionConfig(template, of);
     expect(config.Aliases).toBeUndefined();
     expect(config.ViewerCertificate).toBeUndefined();
     template.resourceCountIs("AWS::CertificateManager::Certificate", 0);
     template.resourceCountIs("AWS::Route53::RecordSet", 0);
   });
 
-  it("redirects every behaviour to HTTPS", () => {
-    const config = distributionConfig(template);
-    for (const behavior of [config.DefaultCacheBehavior, ...config.CacheBehaviors]) {
+  it.each(SITES)("$name redirects every behaviour to HTTPS", (of) => {
+    for (const behavior of behaviors(of)) {
       expect(behavior.ViewerProtocolPolicy).toBe("redirect-to-https");
     }
   });
 
-  it("answers a missing object (403 under OAC, or 404) with the export's 404 page and a 404 status", () => {
+  it.each(SITES)("$name answers a missing object (403 under OAC, or 404) with the export's 404 page and a 404 status", (of) => {
     expect(NOT_FOUND_PAGE).toBe("/404.html");
-    expect(distributionConfig(template).CustomErrorResponses).toEqual(
+    expect(distributionConfig(template, of).CustomErrorResponses).toEqual(
       [403, 404].map((code) => ({
         ErrorCode: code,
         ResponseCode: 404,
@@ -101,9 +125,8 @@ describe("SiteStack distribution", () => {
     );
   });
 
-  it("sends the security headers on every behaviour", () => {
-    const config = distributionConfig(template);
-    for (const behavior of [config.DefaultCacheBehavior, ...config.CacheBehaviors]) {
+  it.each(SITES)("$name sends the security headers on every behaviour", (of) => {
+    for (const behavior of behaviors(of)) {
       expect(responseHeaders(template, behavior).SecurityHeadersConfig).toEqual({
         ContentTypeOptions: { Override: true },
         FrameOptions: { FrameOption: "DENY", Override: true },
@@ -115,6 +138,40 @@ describe("SiteStack distribution", () => {
         },
       });
     }
+  });
+});
+
+describe("SiteStack Preview", () => {
+  const robotsHeader = (behavior: any) =>
+    responseHeaders(template, behavior).CustomHeadersConfig.Items.find((h: any) => h.Header === "X-Robots-Tag");
+
+  it("sends X-Robots-Tag: noindex, nofollow on every Preview response, Pages and assets", () => {
+    expect(PREVIEW_ROBOTS).toBe("noindex, nofollow");
+    for (const behavior of behaviors(PREVIEW)) {
+      expect(robotsHeader(behavior)).toEqual({ Header: "X-Robots-Tag", Value: "noindex, nofollow", Override: true });
+    }
+  });
+
+  it("never sends X-Robots-Tag on the live site", () => {
+    for (const behavior of behaviors(LIVE)) expect(robotsHeader(behavior)).toBeUndefined();
+  });
+
+  it("caches like the live site, through the same cache policies and page path function", () => {
+    const live = behaviors(LIVE);
+    const preview = behaviors(PREVIEW);
+    const caching = (b: any) => [b.PathPattern, b.CachePolicyId, b.FunctionAssociations];
+    expect(preview.map(caching)).toEqual(live.map(caching));
+    for (const [i, behavior] of preview.entries()) {
+      expect(cacheControlFor(template, behavior)).toBe(cacheControlFor(template, live[i]));
+    }
+  });
+
+  it("outputs its URL, distribution id and bucket name", () => {
+    template.hasOutput("PreviewUrl", {
+      Value: { "Fn::Join": ["", ["https://", { "Fn::GetAtt": [PREVIEW.distribution, "DomainName"] }, "/lab/"]] },
+    });
+    template.hasOutput("PreviewDistributionId", { Value: { Ref: PREVIEW.distribution } });
+    template.hasOutput("PreviewBucketName", { Value: { Ref: PREVIEW.bucket } });
   });
 });
 
@@ -167,7 +224,7 @@ describe("SiteStack deployment", () => {
     const [deployment] = Object.values(template.findResources("Custom::CDKBucketDeployment")) as Resource[];
     const props = deployment.Properties;
     expect(props.SourceObjectKeys).toHaveLength(1);
-    expect(refId(props.DestinationBucketName)).toBe(Object.keys(template.findResources("AWS::S3::Bucket"))[0]);
+    expect(refId(props.DestinationBucketName)).toBe(LIVE.bucket);
     expect(refId(props.DistributionId)).toBe(DISTRIBUTION_LOGICAL_ID);
     expect(props.DistributionPaths).toEqual(["/*"]);
     expect(props.Prune).toBe(false);
@@ -214,7 +271,7 @@ describe("SiteStack outputs", () => {
   it("gives the distribution's domain and id, the bucket name, and the /lab URL", () => {
     template.hasOutput("DistributionDomainName", { Value: { "Fn::GetAtt": [DISTRIBUTION_LOGICAL_ID, "DomainName"] } });
     template.hasOutput("DistributionId", { Value: { Ref: DISTRIBUTION_LOGICAL_ID } });
-    template.hasOutput("BucketName", { Value: { Ref: Object.keys(template.findResources("AWS::S3::Bucket"))[0] } });
+    template.hasOutput("BucketName", { Value: { Ref: LIVE.bucket } });
     template.hasOutput("SiteUrl", {
       Value: { "Fn::Join": ["", ["https://", { "Fn::GetAtt": [DISTRIBUTION_LOGICAL_ID, "DomainName"] }, "/lab"]] },
     });
