@@ -320,7 +320,14 @@
           "localized": false,
           "disabled": false,
           "omitted": false,
-          "validations": [],
+          "validations": [
+            {
+              "size": {
+                "max": 12
+              },
+              "message": "Pick at most 12 metrics."
+            }
+          ],
           "items": {
             "type": "Link",
             "linkType": "Entry",
@@ -379,6 +386,18 @@
                 "code"
               ],
               "message": "Only bold, italic and code marks are allowed."
+            },
+            {
+              "nodes": {
+                "embedded-asset-block": [
+                  {
+                    "size": {
+                      "max": 10
+                    },
+                    "message": "Embed at most 10 images."
+                  }
+                ]
+              }
             }
           ]
         },
@@ -512,9 +531,9 @@
           "validations": [
             {
               "size": {
-                "min": 1,
                 "max": 12
-              }
+              },
+              "message": "Pick at most 12 feature items."
             }
           ],
           "items": {
@@ -576,7 +595,14 @@
           "localized": false,
           "disabled": false,
           "omitted": false,
-          "validations": [],
+          "validations": [
+            {
+              "size": {
+                "max": 12
+              },
+              "message": "Pick at most 12 Case Studies."
+            }
+          ],
           "items": {
             "type": "Link",
             "linkType": "Entry",
@@ -661,12 +687,26 @@
             },
             {
               "nodes": {
+                "embedded-asset-block": [
+                  {
+                    "size": {
+                      "max": 10
+                    },
+                    "message": "Embed at most 10 images."
+                  }
+                ],
                 "embedded-entry-block": [
                   {
                     "linkContentType": [
                       "caseStudy"
                     ],
                     "message": "Only Case Studies can be embedded."
+                  },
+                  {
+                    "size": {
+                      "max": 5
+                    },
+                    "message": "Embed at most 5 Case Studies."
                   }
                 ],
                 "entry-hyperlink": [
@@ -675,6 +715,12 @@
                       "caseStudy"
                     ],
                     "message": "Only Case Studies can be linked."
+                  },
+                  {
+                    "size": {
+                      "max": 10
+                    },
+                    "message": "Link at most 10 Case Studies."
                   }
                 ]
               }
@@ -768,9 +814,9 @@
           "validations": [
             {
               "size": {
-                "min": 1,
-                "max": 8
-              }
+                "max": 12
+              },
+              "message": "Pick at most 12 metrics."
             }
           ],
           "items": {
@@ -906,7 +952,14 @@
           "localized": false,
           "disabled": false,
           "omitted": false,
-          "validations": [],
+          "validations": [
+            {
+              "size": {
+                "max": 20
+              },
+              "message": "A Page holds at most 20 Sections."
+            }
+          ],
           "items": {
             "type": "Link",
             "linkType": "Entry",
