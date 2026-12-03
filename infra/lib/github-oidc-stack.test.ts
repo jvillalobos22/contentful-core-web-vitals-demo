@@ -32,10 +32,34 @@ describe("GithubOidcStack", () => {
     });
   });
 
-  it("may only assume the CDK bootstrap roles", () => {
+  describe("deploy role permissions", () => {
     const statements = statementsOfRole(template, "GithubDeployRole");
-    expect(statements).toHaveLength(1);
-    expect(statements[0].Action).toBe("sts:AssumeRole");
-    expect(JSON.stringify(statements[0].Resource)).toMatch(/:role\/cdk-hnb659fds-\*"/);
+    const json = (value: unknown) => JSON.stringify(value);
+
+    it("is exactly: assume the CDK bootstrap roles, sync the site bucket, invalidate the distribution", () => {
+      expect(statements.map((s) => s.Action)).toEqual([
+        "sts:AssumeRole",
+        "s3:ListBucket",
+        ["s3:PutObject", "s3:DeleteObject"],
+        ["cloudfront:CreateInvalidation", "cloudfront:GetInvalidation"],
+      ]);
+    });
+
+    it("assumes only the CDK bootstrap roles", () => {
+      expect(json(statements[0].Resource)).toMatch(/:role\/cdk-hnb659fds-\*"/);
+    });
+
+    it("lists only the site bucket and writes only its objects", () => {
+      expect(json(statements[1].Resource)).toMatch(/^\{"Fn::ImportValue":"LabDemoSiteStack:ExportsOutputFnGetAttSiteBucket[^"]*Arn/);
+      expect(json(statements[2].Resource)).toMatch(/LabDemoSiteStack:ExportsOutputFnGetAttSiteBucket[^"]*Arn.*"\/\*"/);
+    });
+
+    it("invalidates only this distribution", () => {
+      expect(json(statements[3].Resource)).toMatch(/:distribution\/.*LabDemoSiteStack:ExportsOutputRefSiteDistribution/);
+    });
+
+    it("has no wildcard resource", () => {
+      expect(statements.filter((s) => [s.Resource].flat().includes("*"))).toEqual([]);
+    });
   });
 });

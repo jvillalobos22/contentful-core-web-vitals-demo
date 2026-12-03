@@ -1,70 +1,43 @@
-import {
-  BatchGetBuildsCommand,
-  type CodeBuildClient,
-  ListBuildsForProjectCommand,
-  StartBuildCommand,
-} from "@aws-sdk/client-codebuild";
 import type { LambdaFunctionURLEvent } from "aws-lambda";
 import { describe, expect, it } from "vitest";
-import { codeBuildRebuildTrigger } from "./codebuild-rebuild-trigger.js";
+import { DISPATCH_EVENT_TYPE, githubDispatchRebuildTrigger } from "./github-dispatch-rebuild-trigger.js";
 import { createHandler, SECRET_HEADER, TOPIC_HEADER } from "./publish-webhook.js";
 
 const SECRET = "s3cret-shared-with-contentful";
-const PROJECT = "LabDemoRebuild";
+const TOKEN = "github_pat_fine_grained";
+const REPOSITORY = "jvillalobos22/contentful-page-builder-demo";
 const PUBLISH = "ContentManagement.Entry.publish";
 
-interface FakeBuild {
-  id: string;
-  buildStatus: string;
-  currentPhase: string;
-  token: string;
-  env: string;
+interface Dispatch {
+  url: string;
+  headers: Record<string, string>;
+  body: { event_type: string; client_payload: { dispatch_id: string; published_at: number; topic: string } };
 }
 
-/**
- * CodeBuild as the trigger sees it: builds newest first, and StartBuild's idempotency
- * (same token and parameters → the same build; same token, other parameters → an error).
- * Tests move a build through phases by editing it.
- */
-function fakeCodeBuild() {
-  const builds: FakeBuild[] = [];
-  const startCalls: StartBuildCommand["input"][] = [];
-  const client = {
-    async send(command: unknown) {
-      // Yield like a network call, so concurrent invocations interleave.
-      await Promise.resolve();
-      if (command instanceof ListBuildsForProjectCommand) {
-        expect(command.input.projectName).toBe(PROJECT);
-        return { ids: [...builds].reverse().map((b) => b.id) };
-      }
-      if (command instanceof BatchGetBuildsCommand) {
-        return { builds: builds.filter((b) => command.input.ids?.includes(b.id)) };
-      }
-      if (command instanceof StartBuildCommand) {
-        startCalls.push(command.input);
-        const token = command.input.idempotencyToken ?? "";
-        const env = JSON.stringify(command.input.environmentVariablesOverride);
-        const same = builds.find((b) => b.token === token);
-        if (same && same.env !== env) throw new Error("IdempotentParameterMismatchException");
-        if (same) return { build: same };
-        const build = { id: `${PROJECT}:${builds.length + 1}`, buildStatus: "IN_PROGRESS", currentPhase: "QUEUED", token, env };
-        builds.push(build);
-        return { build };
-      }
-      throw new Error(`unexpected command ${String(command)}`);
-    },
-  };
-  return { client: client as unknown as CodeBuildClient, builds, startCalls };
+/** The GitHub REST API as the trigger sees it: 204 for a dispatch, or `status` to fail it. */
+function fakeGithub(status = 204) {
+  const dispatches: Dispatch[] = [];
+  const fetch = (async (url: string, init: RequestInit) => {
+    // Yield like a network call, so concurrent invocations interleave.
+    await Promise.resolve();
+    dispatches.push({
+      url,
+      headers: init.headers as Record<string, string>,
+      body: JSON.parse(init.body as string),
+    });
+    return new Response(status === 204 ? null : '{"message":"Bad credentials"}', { status });
+  }) as typeof globalThis.fetch;
+  return { fetch, dispatches };
 }
 
-function setup(now = new Date("2026-12-02T10:00:03Z")) {
-  const codeBuild = fakeCodeBuild();
+function setup({ now = new Date("2026-12-02T10:00:03.250Z"), status = 204 } = {}) {
+  const github = fakeGithub(status);
   const handler = createHandler({
     webhookSecret: async () => SECRET,
-    trigger: codeBuildRebuildTrigger(codeBuild.client, PROJECT),
+    trigger: githubDispatchRebuildTrigger({ repository: REPOSITORY, token: async () => TOKEN, fetch: github.fetch }),
     now: () => now,
   });
-  return { ...codeBuild, handler };
+  return { ...github, handler };
 }
 
 function webhook(headers: Record<string, string>): LambdaFunctionURLEvent {
@@ -88,13 +61,13 @@ describe("publish webhook secret", () => {
     ["a wrong secret", publish("wrong")],
     ["a secret that is a prefix of the real one", publish(SECRET.slice(0, -1))],
     ["no secret header", webhook({ [TOPIC_HEADER]: PUBLISH })],
-  ])("answers 401 and starts nothing for %s", async (_, event) => {
-    const { handler, startCalls } = setup();
+  ])("answers 401 and dispatches nothing for %s", async (_, event) => {
+    const { handler, dispatches } = setup();
 
     const response = await handler(event);
 
     expect(response.statusCode).toBe(401);
-    expect(startCalls).toHaveLength(0);
+    expect(dispatches).toHaveLength(0);
   });
 });
 
@@ -105,92 +78,66 @@ describe("publish webhook topics", () => {
     "ContentManagement.Entry.create",
     "ContentManagement.Asset.archive",
     "",
-  ])("answers 202 ignored and starts nothing for %j", async (topic) => {
-    const { handler, startCalls } = setup();
+  ])("answers 202 ignored and dispatches nothing for %j", async (topic) => {
+    const { handler, dispatches } = setup();
 
     const response = await handler(publish(SECRET, topic));
 
     expect(response.statusCode).toBe(202);
     expect(JSON.parse(response.body)).toMatchObject({ ignored: true });
-    expect(startCalls).toHaveLength(0);
+    expect(dispatches).toHaveLength(0);
   });
 
   it.each([
     "ContentManagement.Entry.publish",
     "ContentManagement.Asset.publish",
     "ContentManagement.Entry.unpublish",
-  ])("starts a Rebuild for %s", async (topic) => {
-    const { handler, builds } = setup();
+  ])("dispatches a Rebuild for %s", async (topic) => {
+    const { handler, dispatches } = setup();
 
     const response = await handler(publish(SECRET, topic));
 
     expect(response.statusCode).toBe(202);
-    expect(builds).toHaveLength(1);
+    expect(dispatches).toHaveLength(1);
+    expect(dispatches[0]?.body.client_payload.topic).toBe(topic);
   });
 });
 
 describe("publish webhook rebuild", () => {
-  it("starts exactly one build for one publish, on the project, with PUBLISHED_AT", async () => {
-    const { handler, startCalls } = setup(new Date("2026-12-02T10:00:03Z"));
+  it("dispatches exactly once for one publish, to this repo, with the token and the receive time", async () => {
+    const { handler, dispatches } = setup({ now: new Date("2026-12-02T10:00:03.250Z") });
 
     const response = await handler(publish());
 
-    expect(JSON.parse(response.body)).toEqual({ status: "started", buildId: `${PROJECT}:1` });
-    expect(startCalls).toHaveLength(1);
-    expect(startCalls[0]?.projectName).toBe(PROJECT);
-    // The 10 s window's start: 2026-12-02T10:00:00Z.
-    expect(startCalls[0]?.environmentVariablesOverride).toEqual([
-      { name: "PUBLISHED_AT", value: String(Date.parse("2026-12-02T10:00:00Z") / 1000), type: "PLAINTEXT" },
-    ]);
+    expect(response.statusCode).toBe(202);
+    const receivedMs = Date.parse("2026-12-02T10:00:03.250Z");
+    expect(JSON.parse(response.body)).toEqual({ status: "dispatched", buildId: `publish-${receivedMs}` });
+    expect(dispatches).toHaveLength(1);
+    expect(dispatches[0]?.url).toBe(`https://api.github.com/repos/${REPOSITORY}/dispatches`);
+    expect(dispatches[0]?.headers.authorization).toBe(`Bearer ${TOKEN}`);
+    expect(dispatches[0]?.body).toEqual({
+      event_type: DISPATCH_EVENT_TYPE,
+      client_payload: { dispatch_id: `publish-${receivedMs}`, published_at: Math.floor(receivedMs / 1000), topic: PUBLISH },
+    });
   });
 
-  it("collapses a concurrent burst of publishes into one build", async () => {
-    const { handler, builds } = setup();
+  it("dispatches every publish of a burst and leaves the collapse to the workflow's concurrency group", async () => {
+    const { handler, dispatches } = setup();
 
     const responses = await Promise.all(Array.from({ length: 8 }, () => handler(publish())));
 
-    expect(builds).toHaveLength(1);
+    // No state in the Lambda: GitHub keeps one Rebuild running and only the newest
+    // waiting (.github/workflows/rebuild.yml, tested in lib/rebuild-workflow.test.ts).
+    expect(dispatches).toHaveLength(8);
     for (const response of responses) {
-      expect(JSON.parse(response.body).buildId).toBe(builds[0]?.id);
+      expect(response.statusCode).toBe(202);
+      expect(JSON.parse(response.body).status).toBe("dispatched");
     }
   });
 
-  it.each(["QUEUED", "PROVISIONING", "INSTALL", "PRE_BUILD"])(
-    "coalesces a later publish into a build still in %s, which hasn't fetched content",
-    async (phase) => {
-      const first = setup(new Date("2026-12-02T10:00:03Z"));
-      await first.handler(publish());
-      first.builds[0]!.currentPhase = phase;
+  it("fails the invocation when GitHub refuses the dispatch, so Contentful sees an error", async () => {
+    const { handler } = setup({ status: 401 });
 
-      const later = createHandler({
-        webhookSecret: async () => SECRET,
-        trigger: codeBuildRebuildTrigger(first.client, PROJECT),
-        now: () => new Date("2026-12-02T10:00:45Z"),
-      });
-      const response = await later(publish());
-
-      expect(first.builds).toHaveLength(1);
-      expect(JSON.parse(response.body)).toEqual({ status: "coalesced", buildId: first.builds[0]?.id });
-    },
-  );
-
-  it.each([
-    ["is in BUILD, so it may have fetched content already", "IN_PROGRESS", "BUILD"],
-    ["has finished", "SUCCEEDED", "COMPLETED"],
-    ["has failed", "FAILED", "COMPLETED"],
-  ])("starts a second build when the first %s", async (_, buildStatus, currentPhase) => {
-    const first = setup(new Date("2026-12-02T10:00:03Z"));
-    await first.handler(publish());
-    Object.assign(first.builds[0]!, { buildStatus, currentPhase });
-
-    const later = createHandler({
-      webhookSecret: async () => SECRET,
-      trigger: codeBuildRebuildTrigger(first.client, PROJECT),
-      now: () => new Date("2026-12-02T10:01:30Z"),
-    });
-    const response = await later(publish());
-
-    expect(first.builds).toHaveLength(2);
-    expect(JSON.parse(response.body)).toEqual({ status: "started", buildId: `${PROJECT}:2` });
+    await expect(handler(publish())).rejects.toThrow(/repository_dispatch .* failed: 401/);
   });
 });

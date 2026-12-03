@@ -5,7 +5,7 @@ import { type Resource, templates } from "./test-app.js";
 const template = templates().secrets;
 
 describe("SecretsStack", () => {
-  it("holds the delivery, preview and webhook secrets, and nothing else", () => {
+  it("holds the preview, webhook and GitHub dispatch secrets, and nothing else", () => {
     expect(Object.keys(template.toJSON().Resources).filter((id) => id !== "CDKMetadata").sort()).toEqual(
       Object.keys(template.findResources("AWS::SecretsManager::Secret")).sort(),
     );
@@ -30,7 +30,7 @@ describe("SecretsStack", () => {
   });
 
   it("outputs each secret's ARN for put-secret-value", () => {
-    for (const name of ["ContentfulDeliverySecretArn", "ContentfulPreviewSecretArn", "WebhookSecretArn"]) {
+    for (const name of ["ContentfulPreviewSecretArn", "WebhookSecretArn", "GithubDispatchTokenArn"]) {
       template.hasOutput(name, {});
     }
   });

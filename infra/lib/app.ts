@@ -1,6 +1,6 @@
 import { type App, Tags } from "aws-cdk-lib";
 import { GithubOidcStack } from "./github-oidc-stack.js";
-import { RebuildStack, type RebuildSource } from "./rebuild-stack.js";
+import { RebuildStack } from "./rebuild-stack.js";
 import { SecretsStack } from "./secrets-stack.js";
 import { SiteStack } from "./site-stack.js";
 
@@ -22,16 +22,6 @@ export function defineStacks(app: App, { siteDir, env: processEnv = process.env 
   const env = { account: processEnv.CDK_DEFAULT_ACCOUNT, region: "us-east-1" };
   Tags.of(app).add("project", "lab-demo");
 
-  const githubOidc = new GithubOidcStack(app, "LabDemoGithubOidcStack", {
-    env,
-    // The owner id is from `gh api users/jvillalobos22 --jq .id`. The repo isn't on GitHub
-    // yet, so its id is a placeholder no token can match: once it is, fill both from
-    // `gh api repos/jvillalobos22/contentful-page-builder-demo --jq '.owner.id, .id'`.
-    owner: { name: "jvillalobos22", id: 5917138 },
-    repo: { name: "contentful-page-builder-demo", id: 0 },
-    branch: "main",
-  });
-
   // Kept out of the repo: `BUDGET_ALERT_EMAIL` or `-c budgetAlertEmail=...`.
   const budgetAlertEmail =
     processEnv.BUDGET_ALERT_EMAIL || (app.node.tryGetContext("budgetAlertEmail") as string | undefined);
@@ -45,19 +35,26 @@ export function defineStacks(app: App, { siteDir, env: processEnv = process.env 
 
   const site = new SiteStack(app, "LabDemoSiteStack", { env, budgetAlertEmail, siteDir });
 
-  // S3 archive until the repo is on GitHub (infra/README.md). Then:
-  // { kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }
-  const source: RebuildSource = { kind: "s3" };
-
-  // Strong cross-stack references to the bucket, distribution and secrets.
-  // Order: LabDemoSecretsStack, LabDemoSiteStack → LabDemoRebuildStack.
-  const rebuild = new RebuildStack(app, "LabDemoRebuildStack", {
+  // The role `.github/workflows/rebuild.yml` deploys with, scoped to the site's bucket and
+  // distribution. Order: LabDemoSiteStack → LabDemoGithubOidcStack.
+  const githubOidc = new GithubOidcStack(app, "LabDemoGithubOidcStack", {
     env,
+    // The owner id is from `gh api users/jvillalobos22 --jq .id`. The repo isn't on GitHub
+    // yet, so its id is a placeholder no token can match: once it is, fill both from
+    // `gh api repos/jvillalobos22/contentful-page-builder-demo --jq '.owner.id, .id'`.
+    owner: { name: "jvillalobos22", id: 5917138 },
+    repo: { name: "contentful-page-builder-demo", id: 0 },
+    branch: "main",
     siteBucket: site.bucket,
     distribution: site.distribution,
-    contentfulDelivery: secrets.contentfulDelivery,
+  });
+
+  // The Publish Webhook. Order: LabDemoSecretsStack → LabDemoRebuildStack.
+  const rebuild = new RebuildStack(app, "LabDemoRebuildStack", {
+    env,
     webhookSecret: secrets.webhookSecret,
-    source,
+    githubDispatchToken: secrets.githubDispatchToken,
+    repository: "jvillalobos22/contentful-page-builder-demo",
   });
 
   return { githubOidc, secrets, site, rebuild };

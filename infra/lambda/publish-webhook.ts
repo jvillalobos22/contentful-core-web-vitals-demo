@@ -1,8 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
-import { CodeBuildClient } from "@aws-sdk/client-codebuild";
 import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
 import type { LambdaFunctionURLEvent } from "aws-lambda";
-import { codeBuildRebuildTrigger } from "./codebuild-rebuild-trigger.js";
+import { githubDispatchRebuildTrigger } from "./github-dispatch-rebuild-trigger.js";
 
 /** The header the Contentful webhook sends the shared secret in (infra/README.md). */
 export const SECRET_HEADER = "x-lab-webhook-secret";
@@ -22,16 +21,20 @@ export interface RebuildRequest {
   topic: string;
 }
 
-/** `started`: a new Rebuild. `coalesced`: a Rebuild that hasn't fetched content yet will include this publish. */
+/**
+ * `started`: a new Rebuild. `coalesced`: a Rebuild that hasn't fetched content yet will
+ * include this publish. `dispatched`: handed to a queue that collapses bursts itself, so
+ * the queue decides whether it starts a Rebuild or joins one; `buildId` names the request.
+ */
 export interface RebuildOutcome {
-  status: "started" | "coalesced";
+  status: "started" | "coalesced" | "dispatched";
   buildId: string;
 }
 
 /**
  * Starts a Rebuild, or folds the request into one already on its way. The only thing the
- * webhook knows about the rebuild mechanism: this branch implements it with CodeBuild
- * (`codebuild-rebuild-trigger.ts`); a GitHub Actions or CodePipeline variant swaps it.
+ * webhook knows about the rebuild mechanism: this branch implements it with a GitHub
+ * Actions `repository_dispatch` (`github-dispatch-rebuild-trigger.ts`).
  */
 export interface RebuildTrigger {
   requestRebuild(request: RebuildRequest): Promise<RebuildOutcome>;
@@ -100,18 +103,24 @@ export const handler: Handler = (event) => {
 };
 
 function fromEnvironment(): Handler {
-  const secretArn = requiredEnv("WEBHOOK_SECRET_ARN");
   const secrets = new SecretsManagerClient({});
-  // Read once per container: the secret is generated at deploy and never rotated.
-  let secret: Promise<string> | undefined;
-  const webhookSecret = () =>
-    (secret ??= secrets.send(new GetSecretValueCommand({ SecretId: secretArn })).then(({ SecretString }) => {
-      if (!SecretString) throw new Error("webhook secret has no SecretString");
-      return SecretString;
-    }));
+  const read = (secretArn: string) => async () => {
+    const { SecretString } = await secrets.send(new GetSecretValueCommand({ SecretId: secretArn }));
+    if (!SecretString) throw new Error(`${secretArn} has no SecretString`);
+    return SecretString;
+  };
+
+  // Read once per container: the webhook secret is generated at deploy and never rotated.
+  const readWebhookSecret = read(requiredEnv("WEBHOOK_SECRET_ARN"));
+  let webhookSecret: Promise<string> | undefined;
 
   return createHandler({
-    webhookSecret,
-    trigger: codeBuildRebuildTrigger(new CodeBuildClient({}), requiredEnv("PROJECT_NAME")),
+    webhookSecret: () => (webhookSecret ??= readWebhookSecret()),
+    trigger: githubDispatchRebuildTrigger({
+      repository: requiredEnv("GITHUB_REPOSITORY"),
+      // Read on every dispatch: the token expires and the owner replaces it with
+      // put-secret-value, which a warm container must pick up without a redeploy.
+      token: read(requiredEnv("GITHUB_TOKEN_SECRET_ARN")),
+    }),
   });
 }

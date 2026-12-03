@@ -28,7 +28,7 @@ describe("the deployed app", () => {
     for (const stack of synthApp().stacks) expect(stack.environment.region).toBe("us-east-1");
   });
 
-  it("deploys LabDemoRebuildStack after the secrets and the site it references", () => {
+  it("deploys the webhook after the secrets and the deploy role after the site it is scoped to", () => {
     const assembly = synthApp();
     const deps = (name: string) =>
       assembly
@@ -36,7 +36,8 @@ describe("the deployed app", () => {
         .dependencies.map((d) => d.id)
         .filter((id) => STACK_NAMES.includes(id))
         .sort();
-    expect(deps("LabDemoRebuildStack")).toEqual(["LabDemoSecretsStack", "LabDemoSiteStack"]);
+    expect(deps("LabDemoRebuildStack")).toEqual(["LabDemoSecretsStack"]);
+    expect(deps("LabDemoGithubOidcStack")).toEqual(["LabDemoSiteStack"]);
     expect(deps("LabDemoSiteStack")).toEqual([]);
     expect(deps("LabDemoSecretsStack")).toEqual([]);
   });

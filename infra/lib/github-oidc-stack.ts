@@ -1,5 +1,7 @@
 import { CfnOutput, DefaultStackSynthesizer, Stack, type StackProps } from "aws-cdk-lib";
+import type { IDistribution } from "aws-cdk-lib/aws-cloudfront";
 import { OidcProviderNative, PolicyStatement, Role, WebIdentityPrincipal } from "aws-cdk-lib/aws-iam";
+import type { IBucket } from "aws-cdk-lib/aws-s3";
 import type { Construct } from "constructs";
 
 const GITHUB_OIDC_HOST = "token.actions.githubusercontent.com";
@@ -21,6 +23,10 @@ export interface GithubOidcStackProps extends StackProps {
   repo: GithubEntity;
   /** The only branch whose workflows may assume the deploy role. */
   branch: string;
+  /** The site bucket the Rebuild workflow syncs to. */
+  siteBucket: IBucket;
+  /** The distribution the Rebuild workflow invalidates. */
+  distribution: IDistribution;
 }
 
 /**
@@ -33,8 +39,11 @@ export function githubBranchSubject(owner: GithubEntity, repo: GithubEntity, bra
 }
 
 /**
- * The deploy role a future CI deploys with, copied from the workout tracker's
+ * The deploy role GitHub Actions signs in with, copied from the workout tracker's
  * GithubOidcStack. Deployed once by hand (CI can't create the role it signs in with).
+ * `.github/workflows/rebuild.yml` uses it to deploy a Rebuild; a future CI uses it for
+ * `cdk deploy`. Rebuild runs (`repository_dispatch`, `workflow_dispatch`) run on the
+ * default branch, so they carry the same `ref:refs/heads/main` subject the trust allows.
  *
  * It imports the account's GitHub OIDC provider instead of creating one: there is one
  * provider per URL per account, and the workout tracker's GithubOidcStack already owns it.
@@ -52,7 +61,7 @@ export class GithubOidcStack extends Stack {
     const repository = `${props.owner.name}/${props.repo.name}`;
     const deployRole = new Role(this, "GithubDeployRole", {
       roleName: DEPLOY_ROLE_NAME,
-      description: `Assumed by GitHub Actions on ${repository}@${props.branch} to run cdk deploy`,
+      description: `Assumed by GitHub Actions on ${repository}@${props.branch} to deploy a Rebuild or run cdk deploy`,
       assumedBy: new WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_OIDC_HOST}:aud`]: STS_AUDIENCE,
@@ -69,9 +78,22 @@ export class GithubOidcStack extends Stack {
       }),
     );
 
+    // The Rebuild: `aws s3 sync --delete` lists the bucket, puts and deletes objects (it
+    // compares by listing, never reads an object), then invalidates and waits.
+    deployRole.addToPolicy(
+      new PolicyStatement({ actions: ["s3:ListBucket"], resources: [props.siteBucket.bucketArn] }),
+    );
+    deployRole.addToPolicy(
+      new PolicyStatement({
+        actions: ["s3:PutObject", "s3:DeleteObject"],
+        resources: [props.siteBucket.arnForObjects("*")],
+      }),
+    );
+    props.distribution.grant(deployRole, "cloudfront:CreateInvalidation", "cloudfront:GetInvalidation");
+
     new CfnOutput(this, "DeployRoleArn", {
       value: deployRole.roleArn,
-      description: "Set as the repo variable AWS_DEPLOY_ROLE_ARN once CI exists",
+      description: "Set as the repo variable AWS_DEPLOY_ROLE_ARN (infra/README.md)",
     });
   }
 }
