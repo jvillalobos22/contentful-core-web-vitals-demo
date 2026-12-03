@@ -269,7 +269,13 @@ export function createContentfulSource(config: ContentfulConfig): ContentSource 
     },
     async sectionMetrics(entry, locale) {
       const f = read(entry, locale);
-      return { type: "sectionMetrics", id: entry.sys.id, heading: f.optional("heading"), metrics: f.links("metrics").map((m) => mapMetric(m, locale)) };
+      return {
+        type: "sectionMetrics",
+        id: entry.sys.id,
+        heading: f.optional("heading"),
+        metrics: f.links("metrics").map((m) => mapMetric(m, locale)),
+        layout: f.oneOf("layout", ["grid", "tabs"] as const, "grid"),
+      };
     },
     async sectionCta(entry, locale) {
       const f = read(entry, locale);
