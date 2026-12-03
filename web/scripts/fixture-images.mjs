@@ -11,7 +11,7 @@ const PORTFOLIO = resolve(process.argv[2] ?? join(WEB, "../../juanton-dev-portfo
 const OUT = join(WEB, "public/fixtures");
 const MANIFEST = join(WEB, "src/content/fixtures/images.json");
 
-// Keep in sync with FIXTURE_WIDTHS in src/lib/image-loader.ts (a test checks every file exists).
+// Keep in sync with FIXTURE_WIDTHS in src/lib/image-widths.ts (image-loader.test.ts checks every file exists).
 const WIDTHS = [384, 640, 828, 1080, 1280, 1600];
 
 const SOURCES = [
