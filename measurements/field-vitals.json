@@ -1,0 +1,427 @@
+{
+  "label": "field-vitals",
+  "measuredAt": "2026-12-03T10:58:38.868Z",
+  "measuredOn": "2026-12-03",
+  "git": {
+    "commit": "3e3db935f0d3581351aa31003a7683c09033c62d",
+    "branch": "feat/field-vitals",
+    "dirty": true
+  },
+  "machine": {
+    "node": "v24.22.3",
+    "cpus": 4,
+    "totalMemoryMb": 15919,
+    "freeMemoryMb": 4098
+  },
+  "build": {
+    "cleanBuildSeconds": 24.6
+  },
+  "firstLoadJs": {
+    "compression": "gzip -9",
+    "maxGzipBytes": 103194,
+    "routes": [
+      {
+        "route": "/lab/",
+        "files": 5,
+        "gzipBytes": 102270,
+        "inlineScriptGzipBytes": 8935,
+        "htmlGzipBytes": 12435
+      },
+      {
+        "route": "/lab/how-it-works/",
+        "files": 6,
+        "gzipBytes": 103194,
+        "inlineScriptGzipBytes": 8183,
+        "htmlGzipBytes": 10422
+      },
+      {
+        "route": "/lab/work/medi-cal-public-website/",
+        "files": 5,
+        "gzipBytes": 102270,
+        "inlineScriptGzipBytes": 8554,
+        "htmlGzipBytes": 11257
+      },
+      {
+        "route": "/lab/work/medi-cal-provider-portal/",
+        "files": 5,
+        "gzipBytes": 102270,
+        "inlineScriptGzipBytes": 8585,
+        "htmlGzipBytes": 11324
+      },
+      {
+        "route": "/es/lab/",
+        "files": 5,
+        "gzipBytes": 102270,
+        "inlineScriptGzipBytes": 9149,
+        "htmlGzipBytes": 12809
+      },
+      {
+        "route": "/es/lab/how-it-works/",
+        "files": 6,
+        "gzipBytes": 103194,
+        "inlineScriptGzipBytes": 8377,
+        "htmlGzipBytes": 10613
+      },
+      {
+        "route": "/es/lab/work/medi-cal-public-website/",
+        "files": 5,
+        "gzipBytes": 102270,
+        "inlineScriptGzipBytes": 8730,
+        "htmlGzipBytes": 11704
+      },
+      {
+        "route": "/es/lab/work/medi-cal-provider-portal/",
+        "files": 5,
+        "gzipBytes": 102270,
+        "inlineScriptGzipBytes": 8766,
+        "htmlGzipBytes": 11846
+      }
+    ]
+  },
+  "lighthouse": {
+    "tool": "lighthouse 13.6.0",
+    "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/146.0.0.0 Safari/537.36",
+    "formFactor": "mobile",
+    "throttlingMethod": "simulate",
+    "budgets": {
+      "lcpMs": 2500,
+      "cls": 0.1,
+      "tbtMs": 200
+    },
+    "budgetsPassed": false,
+    "worst": {
+      "lcpMs": 745.732,
+      "cls": 0,
+      "tbtMs": 697,
+      "performance": 83
+    },
+    "urls": [
+      {
+        "route": "/lab/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 745.732,
+          "cls": 0,
+          "tbtMs": 66.948,
+          "fcpMs": 745.732,
+          "performance": 100,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            664.103,
+            760.857
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            62.072,
+            1078
+          ],
+          "fcpMs": [
+            664.103,
+            760.857
+          ],
+          "performance": [
+            77,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/lab/how-it-works/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 659.01,
+          "cls": 0,
+          "tbtMs": 74,
+          "fcpMs": 659.01,
+          "performance": 100,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            613.652,
+            701.543
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            65,
+            101.5
+          ],
+          "fcpMs": [
+            613.652,
+            701.543
+          ],
+          "performance": [
+            99,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/lab/work/medi-cal-public-website/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 605.099,
+          "cls": 0,
+          "tbtMs": 110.152,
+          "fcpMs": 605.099,
+          "performance": 99,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            604.696,
+            633.228
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            89,
+            116.5
+          ],
+          "fcpMs": [
+            604.696,
+            633.228
+          ],
+          "performance": [
+            99,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/lab/work/medi-cal-provider-portal/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 722.393,
+          "cls": 0,
+          "tbtMs": 55,
+          "fcpMs": 722.393,
+          "performance": 100,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            605.1,
+            723.896
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            32.5,
+            56
+          ],
+          "fcpMs": [
+            605.1,
+            723.896
+          ],
+          "performance": [
+            100,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/es/lab/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 614.737,
+          "cls": 0,
+          "tbtMs": 98.415,
+          "fcpMs": 614.737,
+          "performance": 99,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            607.17,
+            784.369
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            36,
+            116.132
+          ],
+          "fcpMs": [
+            607.17,
+            784.369
+          ],
+          "performance": [
+            99,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/es/lab/how-it-works/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 608.53,
+          "cls": 0,
+          "tbtMs": 89,
+          "fcpMs": 608.53,
+          "performance": 100,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            605.096,
+            726.996
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            64,
+            105
+          ],
+          "fcpMs": [
+            605.096,
+            726.996
+          ],
+          "performance": [
+            99,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/es/lab/work/medi-cal-public-website/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 644.85,
+          "cls": 0,
+          "tbtMs": 63,
+          "fcpMs": 644.85,
+          "performance": 100,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            604.189,
+            700.783
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            36.5,
+            70
+          ],
+          "fcpMs": [
+            604.189,
+            700.783
+          ],
+          "performance": [
+            100,
+            100
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      },
+      {
+        "route": "/es/lab/work/medi-cal-provider-portal/",
+        "runs": 3,
+        "median": {
+          "lcpMs": 651.02,
+          "cls": 0,
+          "tbtMs": 697,
+          "fcpMs": 651.02,
+          "performance": 83,
+          "accessibility": 100
+        },
+        "spread": {
+          "lcpMs": [
+            646.925,
+            759.027
+          ],
+          "cls": [
+            0,
+            0
+          ],
+          "tbtMs": [
+            150.987,
+            5291.5
+          ],
+          "fcpMs": [
+            646.925,
+            759.027
+          ],
+          "performance": [
+            70,
+            98
+          ],
+          "accessibility": [
+            100,
+            100
+          ]
+        },
+        "runtimeErrors": []
+      }
+    ]
+  },
+  "code": {
+    "webSrcLoc": 2255,
+    "webSrcLocExcludingFixtures": 1761,
+    "runtimeDependencies": 7,
+    "runtimeDependencyNames": [
+      "@contentful/rich-text-react-renderer",
+      "@contentful/rich-text-types",
+      "contentful",
+      "next",
+      "react",
+      "react-dom",
+      "web-vitals"
+    ]
+  }
+}
