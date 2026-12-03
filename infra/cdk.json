@@ -1,0 +1,10 @@
+{
+  "app": "node --import tsx bin/infra.ts",
+  "watch": {
+    "include": ["bin/**/*.ts", "lib/**/*.ts", "lambda/**/*.ts"],
+    "exclude": ["**/*.test.ts"]
+  },
+  "context": {
+    "@aws-cdk/core:defaultCrossStackReferences": "strong"
+  }
+}
