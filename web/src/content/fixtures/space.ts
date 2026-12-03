@@ -169,39 +169,80 @@ const caseStudyMetrics: CdaEntry[] = [
 ];
 
 // ---- How-it-works numbers, from the measurement harness -------------------------
+// measurements.json is written by `npm run measure:to-fixture` (scripts/measure/to-fixture.mjs).
+
+interface PublishToLive {
+  medianSeconds: number;
+  minSeconds: number;
+  maxSeconds: number;
+  runs: number;
+  measuredOn: string;
+}
+const publishToLive = (measurements as { publishToLive?: PublishToLive | null }).publishToLive ?? null;
 
 const measuredOn = measurements.measuredOn ?? "";
 const measuredContext = (en: string, es: string) =>
   measurements.measuredOn
     ? t(`${en}, measured ${measuredOn}`, `${es}, medido el ${measuredOn}`)
     : t("Not measured yet", "Aún sin medir");
-const orDash = (value: number | null, format: (n: number) => string) => (value === null ? "—" : format(value));
+// Spanish writes the decimal comma (metric.value is localized for this).
+const measured = (value: number | null, format: (n: number) => string) =>
+  value === null ? t("—") : t(format(value), format(value).replace(".", ","));
+const minutes = (seconds: number) => {
+  const s = Math.round(seconds);
+  return `${Math.floor(s / 60)} min ${s % 60} s`;
+};
 
 const measurementMetrics: CdaEntry[] = [
   entry("metric-lcp", "metric", {
     label: t("Largest Contentful Paint", "Largest Contentful Paint (LCP)"),
-    value: shared(orDash(measurements.lcpMs, (ms) => `${(ms / 1000).toFixed(2)} s`)),
-    context: measuredContext("Slowest /lab page, Lighthouse mobile, median of 3", "Página /lab más lenta, Lighthouse móvil, mediana de 3"),
+    value: measured(measurements.lcpMs, (ms) => `${(ms / 1000).toFixed(2)} s`),
+    context: measuredContext(
+      "Slowest of the 8 /lab pages, Lighthouse mobile on slow 4G, median of 3 runs. Budget: 2.5 s",
+      "La más lenta de las 8 páginas /lab, Lighthouse móvil con 4G lento, mediana de 3 ejecuciones. Límite: 2,5 s",
+    ),
   }),
   entry("metric-cls", "metric", {
     label: t("Cumulative Layout Shift", "Cumulative Layout Shift (CLS)"),
-    value: shared(orDash(measurements.cls, (cls) => cls.toFixed(3))),
-    context: measuredContext("Worst /lab page", "Peor página /lab"),
+    value: measured(measurements.cls, (cls) => cls.toFixed(3)),
+    context: measuredContext(
+      "Worst /lab page. Every image carries the Asset's width and height. Budget: 0.1",
+      "Peor página /lab. Cada imagen lleva el ancho y el alto del recurso. Límite: 0,1",
+    ),
   }),
   entry("metric-tbt", "metric", {
     label: t("Total Blocking Time", "Total Blocking Time (TBT)"),
-    value: shared(orDash(measurements.tbtMs, (ms) => `${Math.round(ms)} ms`)),
-    context: measuredContext("Lab stand-in for INP, worst /lab page", "Sustituto de laboratorio para INP, peor página /lab"),
+    value: measured(measurements.tbtMs, (ms) => `${Math.round(ms)} ms`),
+    context: measuredContext(
+      "Lab stand-in for INP, worst /lab page. Budget: 200 ms",
+      "Sustituto de laboratorio para INP, peor página /lab. Límite: 200 ms",
+    ),
   }),
   entry("metric-first-load-js", "metric", {
     label: t("First-load JavaScript", "JavaScript de carga inicial"),
-    value: shared(orDash(measurements.firstLoadJsGzipBytes, (bytes) => `${(bytes / 1024).toFixed(1)} KB`)),
-    context: measuredContext("Gzipped, heaviest /lab route, all of it the Next.js runtime", "Comprimido con gzip, la ruta /lab más pesada, todo del runtime de Next.js"),
+    value: measured(measurements.firstLoadJsGzipBytes, (bytes) => `${(bytes / 1024).toFixed(1)} KB`),
+    context: measuredContext(
+      "Gzipped, heaviest /lab route: the Next.js runtime, the metrics tabs and the Field Vitals reporter",
+      "Comprimido con gzip, la ruta /lab más pesada: el runtime de Next.js, las pestañas de métricas y el informe de Field Vitals",
+    ),
   }),
   entry("metric-build-time", "metric", {
     label: t("Clean build time", "Tiempo de compilación en limpio"),
-    value: shared(orDash(measurements.buildSeconds, (s) => `${s.toFixed(1)} s`)),
+    value: measured(measurements.buildSeconds, (s) => `${s.toFixed(1)} s`),
     context: measuredContext("next build from an empty cache", "next build con la caché vacía"),
+  }),
+  entry("metric-publish-to-live", "metric", {
+    label: t("Publish to live", "De publicar a en línea"),
+    value: publishToLive ? t(minutes(publishToLive.medianSeconds)) : t("—"),
+    context: publishToLive
+      ? t(
+          `From Publish in Contentful to CloudFront serving the new page: median of ${publishToLive.runs} publishes (${minutes(publishToLive.minSeconds)} to ${minutes(publishToLive.maxSeconds)}), measured ${publishToLive.measuredOn}`,
+          `Desde Publicar en Contentful hasta que CloudFront sirve la página nueva: mediana de ${publishToLive.runs} publicaciones (de ${minutes(publishToLive.minSeconds)} a ${minutes(publishToLive.maxSeconds)}), medido el ${publishToLive.measuredOn}`,
+        )
+      : t(
+          "Not measured yet: the site is not deployed. Estimated at 2 to 4 minutes (build queue, npm ci, next build, S3 sync, CloudFront invalidation)",
+          "Aún sin medir: el sitio no está desplegado. Estimado en 2 a 4 minutos (cola de compilación, npm ci, next build, sincronización con S3, invalidación de CloudFront)",
+        ),
   }),
 ];
 
@@ -409,31 +450,35 @@ const howItWorksSections: CdaEntry[] = [
       rt.doc(
         rt.h2("From an entry to a page"),
         rt.p(
-          "A page in Contentful is a title, a slug, an SEO block and an ordered list of sections. Seven section types exist: hero, feature grid, case study list, rich text, media, metrics and call to action. The order in the page's sections field is the order on screen.",
+          "A page in Contentful is a title, a slug, an SEO block and an ordered list of sections. Seven section types exist: hero, feature grid, case study list, rich text, media, metrics and call to action. The order in the page's sections field is the order on screen. Sections point at small shared entries (calls to action, feature items, metrics) and at case studies, which also have their own pages. Thirteen content types in all, kept in the repo as migration scripts, with TypeScript types generated from them so a renamed field fails the build instead of a page. Text is localized in English and Spanish, and missing Spanish text falls back to English.",
         ),
         rt.ul(
-          [rt.b("Build time. "), "next build reads every published page through one Content Source and writes static HTML for each slug in English and Spanish."],
-          [rt.b("Block Registry. "), "A map from each section's content type to a server component renders the sections in order. An unknown type renders nothing."],
-          [rt.b("Images. "), "A custom image loader asks Contentful's Images API for AVIF at the rendered width, and every image carries its width and height so nothing shifts."],
-          [rt.b("Publish. "), "Publishing in Contentful calls a webhook that starts a rebuild and redeploys the static files to S3 behind CloudFront."],
+          [rt.b("Fetch at build time. "), "next build reads published content from Contentful's REST Delivery API with contentful.js: one query per content type, both languages at once, five or six requests per build. Visitors never call Contentful."],
+          [rt.b("Block Registry. "), "A typed map from each section's content type to a server component renders the sections in order. A section type the code doesn't know renders nothing on the live site and a warning in preview, so a new block in the CMS never breaks a page."],
+          [rt.b("Static export. "), "Every page in both languages is written as HTML and served from S3 behind CloudFront. Pages ship no JavaScript of their own, except the metrics tabs below. Images are AVIF from Contentful's Images API at the rendered width, and each carries its width and height so nothing shifts."],
+          [rt.b("Rebuild on publish. "), "Publishing calls a webhook, a small AWS Lambda that checks a shared secret and starts an AWS CodeBuild build. It fetches the content again, syncs the new files to S3 and invalidates CloudFront. Publishes close together share one build."],
+          [rt.b("Preview. "), "Saving a draft starts a second build from Contentful's Preview API, deployed to its own site that search engines are told not to index. Editors open it from Contentful's sidebar."],
+          [rt.b("Field Vitals. "), "Each page loads Google's web-vitals library after it becomes interactive and reports LCP, INP and CLS from real visits to the site's own endpoint, which stores them in CloudWatch for 75th-percentile queries."],
         ),
         rt.p(
-          "Visitors never call Contentful. The numbers below come from the same measurement script that compares every variation of this site.",
+          "The numbers below come from the same measurement script that compared every variation of this site, run on this build.",
         ),
       ),
       rt.doc(
         rt.h2("De una entrada a una página"),
         rt.p(
-          "En Contentful, una página es un título, un slug, un bloque de SEO y una lista ordenada de secciones. Hay siete tipos de sección: portada, cuadrícula de características, lista de casos de estudio, texto enriquecido, imagen, métricas y llamada a la acción. El orden en el campo de secciones es el orden en pantalla.",
+          "En Contentful, una página es un título, un slug, un bloque de SEO y una lista ordenada de secciones. Hay siete tipos de sección: portada, cuadrícula de características, lista de casos de estudio, texto enriquecido, imagen, métricas y llamada a la acción. El orden en el campo de secciones es el orden en pantalla. Las secciones apuntan a entradas pequeñas compartidas (llamadas a la acción, características, métricas) y a casos de estudio, que también tienen su propia página. En total son trece tipos de contenido, guardados en el repositorio como scripts de migración, con tipos de TypeScript generados a partir de ellos para que un campo renombrado rompa la compilación y no una página. El texto está en inglés y en español, y si falta un texto en español se muestra el inglés.",
         ),
         rt.ul(
-          [rt.b("Al compilar. "), "next build lee cada página publicada a través de una única fuente de contenido y escribe HTML estático para cada slug en inglés y en español."],
-          [rt.b("Registro de bloques. "), "Un mapa del tipo de contenido de cada sección a un componente de servidor las dibuja en orden. Un tipo desconocido no dibuja nada."],
-          [rt.b("Imágenes. "), "Un cargador de imágenes propio pide a la API de imágenes de Contentful un AVIF del ancho exacto, y cada imagen lleva su ancho y alto para que nada se mueva."],
-          [rt.b("Publicación. "), "Publicar en Contentful llama a un webhook que lanza una nueva compilación y vuelve a desplegar los archivos estáticos en S3, detrás de CloudFront."],
+          [rt.b("Lectura al compilar. "), "next build lee el contenido publicado de la API REST de entrega de Contentful con contentful.js: una consulta por tipo de contenido, los dos idiomas a la vez, cinco o seis peticiones por compilación. Los visitantes nunca llaman a Contentful."],
+          [rt.b("Registro de bloques. "), "Un mapa tipado del tipo de contenido de cada sección a un componente de servidor las dibuja en orden. Un tipo de sección que el código no conoce no dibuja nada en el sitio publicado y muestra un aviso en la vista previa, así que un bloque nuevo en el CMS nunca rompe una página."],
+          [rt.b("Exportación estática. "), "Cada página, en los dos idiomas, se escribe como HTML y se sirve desde S3 detrás de CloudFront. Las páginas no envían JavaScript propio, salvo las pestañas de métricas de abajo. Las imágenes son AVIF de la API de imágenes de Contentful al ancho en que se muestran, y cada una lleva su ancho y su alto para que nada se mueva."],
+          [rt.b("Nueva compilación al publicar. "), "Publicar llama a un webhook, una pequeña función AWS Lambda que comprueba un secreto compartido y lanza una compilación en AWS CodeBuild. Esta vuelve a leer el contenido, sincroniza los archivos nuevos con S3 e invalida CloudFront. Varias publicaciones seguidas comparten una sola compilación."],
+          [rt.b("Vista previa. "), "Guardar un borrador lanza una segunda compilación desde la API de vista previa de Contentful, desplegada en un sitio propio que los buscadores no indexan. Quien edita la abre desde la barra lateral de Contentful."],
+          [rt.b("Field Vitals. "), "Cada página carga la biblioteca web-vitals de Google cuando ya es interactiva y envía LCP, INP y CLS de visitas reales a un punto de acceso del propio sitio, que los guarda en CloudWatch para consultar el percentil 75."],
         ),
         rt.p(
-          "Los visitantes nunca llaman a Contentful. Las cifras de abajo salen del mismo script de medición que compara cada variante de este sitio.",
+          "Las cifras de abajo salen del mismo script de medición que comparó cada variante de este sitio, ejecutado sobre esta compilación.",
         ),
       ),
     ),
@@ -443,6 +488,48 @@ const howItWorksSections: CdaEntry[] = [
     metrics: shared(measurementMetrics.map((metric) => entryLink(metric.sys.id))),
     layout: shared("tabs"),
   }),
+  entry("how-changes", "sectionRichText", {
+    body: t(
+      rt.doc(
+        rt.h2("What moved the numbers"),
+        rt.p(
+          "Each change below was measured before and after with Lighthouse on its mobile preset, median of three runs on each of the 8 pages, and kept only because it helped.",
+        ),
+        rt.ul(
+          [rt.b("Inlined the stylesheet. "), "The largest paint on every page is text, and it waited for the one render-blocking stylesheet. Inlining it cut LCP from 760 to 680 ms, the median across the 8 pages; every run with it painted before every run without. It costs 5 to 6 KB more HTML per page, and the CSS is no longer cached between pages."],
+          [rt.b("Stopped importing next/image. "), "Importing it for its srcset helper also shipped its client component, 5.2 KB gzipped and never rendered, on the one page with a client block. Building the srcset directly cut this page's first-load JavaScript from 105.6 to 100.2 KB."],
+          [rt.b("Field Vitals for 0.6 KB. "), "Amazon CloudWatch RUM's browser client is 43 KB gzipped. A minimal web-vitals reporter, fetched after the page is interactive, adds 589 bytes of first-load JavaScript per page, and LCP and TBT stayed within run-to-run noise."],
+          [rt.b("Not done: smaller hero images or a font preload. "), "The largest paint is text and the fonts swap in, so neither could move LCP."],
+        ),
+        rt.p(
+          "The larger choices were built both ways and measured the same way: the REST Delivery API over GraphQL (6 requests per build against 13, and typed field reads), one eager block registry over lazily loaded blocks (it saved no bytes and cost 396 more), and a CodeBuild rebuild over GitHub Actions and AWS CodePipeline.",
+        ),
+        rt.h2("Checked on every pull request"),
+        rt.p(
+          "CI builds the site and fails a pull request when any of the 8 pages breaks a Lighthouse budget (LCP 2.5 s, CLS 0.1, TBT 200 ms, mobile, median of 3 runs) or when a page's first-load JavaScript grows more than 2 KB past this build. Playwright tests every page in both languages against the same static files. Field numbers from real visits are quoted only once a page has enough visits to mean something.",
+        ),
+      ),
+      rt.doc(
+        rt.h2("Qué movió las cifras"),
+        rt.p(
+          "Cada cambio de abajo se midió antes y después con Lighthouse en su modo móvil, mediana de tres ejecuciones en cada una de las 8 páginas, y se quedó solo porque ayudó.",
+        ),
+        rt.ul(
+          [rt.b("Hoja de estilos en línea. "), "El mayor elemento pintado en cada página es texto, y esperaba a la única hoja de estilos que bloqueaba el renderizado. Ponerla en línea bajó el LCP de 760 a 680 ms, mediana de las 8 páginas; cada ejecución con el cambio pintó antes que cualquiera sin él. Cuesta de 5 a 6 KB más de HTML por página, y el CSS ya no se guarda en caché entre páginas."],
+          [rt.b("Sin importar next/image. "), "Importarlo por su ayuda para el srcset también enviaba su componente de cliente, 5,2 KB comprimidos que nunca se dibujaban, en la única página con un bloque de cliente. Construir el srcset directamente bajó el JavaScript de carga inicial de esta página de 105,6 a 100,2 KB."],
+          [rt.b("Field Vitals por 0,6 KB. "), "El cliente de navegador de Amazon CloudWatch RUM pesa 43 KB comprimido. Un informe mínimo con web-vitals, que se descarga cuando la página ya es interactiva, añade 589 bytes de JavaScript de carga inicial por página, y el LCP y el TBT quedaron dentro del ruido entre ejecuciones."],
+          [rt.b("Sin hacer: imágenes de portada más pequeñas o precargar fuentes. "), "El mayor elemento pintado es texto y las fuentes se cambian al llegar, así que ninguna de las dos podía mover el LCP."],
+        ),
+        rt.p(
+          "Las decisiones más grandes se construyeron de las dos maneras y se midieron igual: la API REST de entrega frente a GraphQL (6 peticiones por compilación frente a 13, y lectura de campos tipada), un registro de bloques cargado de una vez frente a bloques cargados bajo demanda (no ahorraba bytes y costaba 396 más), y una compilación en CodeBuild frente a GitHub Actions y AWS CodePipeline.",
+        ),
+        rt.h2("Comprobado en cada pull request"),
+        rt.p(
+          "La integración continua compila el sitio y hace fallar un pull request cuando alguna de las 8 páginas supera un límite de Lighthouse (LCP 2,5 s, CLS 0,1, TBT 200 ms, móvil, mediana de 3 ejecuciones) o cuando el JavaScript de carga inicial de una página crece más de 2 KB sobre esta compilación. Playwright prueba cada página en los dos idiomas contra los mismos archivos estáticos. Las cifras de visitas reales solo se citan cuando una página tiene visitas suficientes para que signifiquen algo.",
+        ),
+      ),
+    ),
+  }),
   entry("how-hosting", "sectionMedia", {
     image: shared(assetLink("asset-portfolio-architecture")),
     alt: t(
@@ -450,8 +537,8 @@ const howItWorksSections: CdaEntry[] = [
       "Diagrama de hospedaje: de GitHub a CodePipeline y CodeDeploy hasta S3, servido a los visitantes por CloudFront con Route 53 y un certificado",
     ),
     caption: t(
-      "The hosting path this lab shares with the rest of the portfolio. The publish webhook adds a rebuild in front of S3.",
-      "El camino de hospedaje que este laboratorio comparte con el resto del portafolio. El webhook de publicación añade una compilación antes de S3.",
+      "The rest of the portfolio's hosting path. The lab shares its last step, S3 behind CloudFront, but code pushes don't deploy its pages: a CodeBuild rebuild started by Contentful's webhook writes them.",
+      "El camino de hospedaje del resto del portafolio. El laboratorio comparte su último paso, S3 detrás de CloudFront, pero sus páginas no se despliegan al subir código: las escribe una compilación en CodeBuild que lanza el webhook de Contentful.",
     ),
   }),
   entry("how-cta", "sectionCta", {

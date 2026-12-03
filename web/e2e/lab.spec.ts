@@ -78,7 +78,7 @@ test("the Spanish Case Study is in Spanish", async ({ page }) => {
 test("how-it-works renders rich text, measured metrics, media and a call to action", async ({ page }) => {
   await page.goto("/lab/how-it-works/");
   await expect(page.getByRole("heading", { level: 1, name: "How this page is built" })).toBeVisible();
-  await expectSectionsInOrder(page, ["From an entry to a page", "Measured on this build", "Back to the lab"]);
+  await expectSectionsInOrder(page, ["From an entry to a page", "Measured on this build", "What moved the numbers", "Back to the lab"]);
   await expect(page.getByText("Largest Contentful Paint")).toBeVisible();
   await expect(page.getByRole("figure").getByRole("img", { name: /Hosting diagram/ })).toBeVisible();
 });
@@ -88,9 +88,9 @@ test("the measured metrics are tabs a visitor can switch by click and keyboard",
   const tabs = page.getByRole("tablist", { name: "Measured on this build" });
   const lcp = tabs.getByRole("tab", { name: "Largest Contentful Paint" });
   const cls = tabs.getByRole("tab", { name: "Cumulative Layout Shift" });
-  const buildTime = tabs.getByRole("tab", { name: "Clean build time" });
+  const publishToLive = tabs.getByRole("tab", { name: "Publish to live" });
   await expect(lcp).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "Largest Contentful Paint" })).toContainText("Slowest /lab page");
+  await expect(page.getByRole("tabpanel", { name: "Largest Contentful Paint" })).toContainText("Slowest of the 8 /lab pages");
 
   await cls.click();
   await expect(cls).toHaveAttribute("aria-selected", "true");
@@ -101,8 +101,8 @@ test("the measured metrics are tabs a visitor can switch by click and keyboard",
   await expect(tabs.getByRole("tab", { name: "Total Blocking Time" })).toBeFocused();
   await expect(page.getByRole("tabpanel", { name: "Total Blocking Time" })).toBeVisible();
   await page.keyboard.press("End");
-  await expect(buildTime).toBeFocused();
-  await expect(buildTime).toHaveAttribute("aria-selected", "true");
+  await expect(publishToLive).toBeFocused();
+  await expect(publishToLive).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("ArrowDown");
   await expect(lcp).toBeFocused();
   await page.keyboard.press("Tab");
