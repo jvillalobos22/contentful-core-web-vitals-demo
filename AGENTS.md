@@ -18,9 +18,9 @@ Layout follows simple-iphone-workout-tracker (npm workspaces, `infra/` CDK app w
 
 ## Definition of done
 
-- `npm run typecheck`, `npm test`, `npm run build` pass at the root; `npm run e2e` passes for UI changes. `npm run check` (`scripts/check.sh`) runs the whole gate in order: `npm ci`, typecheck, test, build, `cdk synth`, locked e2e.
+- `npm run typecheck`, `npm test`, `npm run build` pass at the root; `npm run e2e` passes for UI changes. `npm run check` (`scripts/check.sh`) runs the whole local gate in order: `npm ci`, typecheck, test, Preview and live builds, the first-load JS budget, `cdk synth`, locked e2e. `.github/workflows/check.yml` runs the same gate plus Lighthouse in CI.
 - Vitest for pure functions and CDK assertions; UI behaviour is proven by Playwright e2e against the built `web/dist` (ADR-style rule from simple-iphone-workout-tracker ADR 0007).
-- Every /lab page stays inside the Lighthouse budgets in `web/lighthouserc.cjs` (LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 200 ms, mobile, median of 3).
+- Every /lab page stays inside the Lighthouse budgets in `web/lighthouserc.cjs` (LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 200 ms, mobile, median of 3) and the first-load JS budget per route in `scripts/measure/js-budget.mjs`. Raising a JS budget needs a Measurement and a decision entry.
 - A Content Source change passes `web/src/content/contract.testkit.ts`. A Variation is measured with `npm run measure -- <label>` and its `measurements/<label>.json` is committed.
 
 ## Gotchas

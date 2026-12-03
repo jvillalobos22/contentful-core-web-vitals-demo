@@ -232,7 +232,7 @@ const measurementMetrics: CdaEntry[] = [
     context: measuredContext("next build from an empty cache", "next build con la caché vacía"),
   }),
   entry("metric-publish-to-live", "metric", {
-    label: t("Publish to live", "De publicar a en línea"),
+    label: t("Publish to live", "De publicar a verse en línea"),
     value: publishToLive ? t(minutes(publishToLive.medianSeconds)) : t("—"),
     context: publishToLive
       ? t(
@@ -497,16 +497,16 @@ const howItWorksSections: CdaEntry[] = [
         ),
         rt.ul(
           [rt.b("Inlined the stylesheet. "), "The largest paint on every page is text, and it waited for the one render-blocking stylesheet. Inlining it cut LCP from 760 to 680 ms, the median across the 8 pages; every run with it painted before every run without. It costs 5 to 6 KB more HTML per page, and the CSS is no longer cached between pages."],
-          [rt.b("Stopped importing next/image. "), "Importing it for its srcset helper also shipped its client component, 5.2 KB gzipped and never rendered, on the one page with a client block. Building the srcset directly cut this page's first-load JavaScript from 105.6 to 100.2 KB."],
+          [rt.b("Stopped importing next/image. "), "Importing it for its srcset helper also shipped its client component, 5.2 KB gzipped and never rendered, on the one page with a client block. Building the srcset directly cut this page's first-load JavaScript from 105.6 to 100.2 KB, before the reporter below added 0.6 KB."],
           [rt.b("Field Vitals for 0.6 KB. "), "Amazon CloudWatch RUM's browser client is 43 KB gzipped. A minimal web-vitals reporter, fetched after the page is interactive, adds 589 bytes of first-load JavaScript per page, and LCP and TBT stayed within run-to-run noise."],
           [rt.b("Not done: smaller hero images or a font preload. "), "The largest paint is text and the fonts swap in, so neither could move LCP."],
         ),
         rt.p(
-          "The larger choices were built both ways and measured the same way: the REST Delivery API over GraphQL (6 requests per build against 13, and typed field reads), one eager block registry over lazily loaded blocks (it saved no bytes and cost 396 more), and a CodeBuild rebuild over GitHub Actions and AWS CodePipeline.",
+          "The larger choices were built both ways and measured the same way: the REST Delivery API over GraphQL (5 or 6 requests per build against 13, and typed field reads), one eager block registry over lazily loaded blocks (it saved no bytes and cost 396 bytes more), and a CodeBuild rebuild over GitHub Actions and AWS CodePipeline.",
         ),
-        rt.h2("Checked on every pull request"),
+        rt.h2("Checked on every change"),
         rt.p(
-          "CI builds the site and fails a pull request when any of the 8 pages breaks a Lighthouse budget (LCP 2.5 s, CLS 0.1, TBT 200 ms, mobile, median of 3 runs) or when a page's first-load JavaScript grows more than 2 KB past this build. Playwright tests every page in both languages against the same static files. Field numbers from real visits are quoted only once a page has enough visits to mean something.",
+          "A change fails when any of the 8 pages breaks a Lighthouse budget (LCP 2.5 s, CLS 0.1, TBT 200 ms, mobile, median of 3 runs) or when a page's first-load JavaScript grows more than 2 KB past this build. The measurement script checks both locally, and a GitHub Actions workflow runs the same checks on every pull request once the repository is published. Playwright tests every page in both languages against the same static files. Field numbers from real visits are quoted only once a page has enough visits to mean something.",
         ),
       ),
       rt.doc(
@@ -516,16 +516,16 @@ const howItWorksSections: CdaEntry[] = [
         ),
         rt.ul(
           [rt.b("Hoja de estilos en línea. "), "El mayor elemento pintado en cada página es texto, y esperaba a la única hoja de estilos que bloqueaba el renderizado. Ponerla en línea bajó el LCP de 760 a 680 ms, mediana de las 8 páginas; cada ejecución con el cambio pintó antes que cualquiera sin él. Cuesta de 5 a 6 KB más de HTML por página, y el CSS ya no se guarda en caché entre páginas."],
-          [rt.b("Sin importar next/image. "), "Importarlo por su ayuda para el srcset también enviaba su componente de cliente, 5,2 KB comprimidos que nunca se dibujaban, en la única página con un bloque de cliente. Construir el srcset directamente bajó el JavaScript de carga inicial de esta página de 105,6 a 100,2 KB."],
+          [rt.b("Sin importar next/image. "), "Importarlo por su ayuda para el srcset también enviaba su componente de cliente, 5,2 KB comprimidos que nunca se dibujaban, en la única página con un bloque de cliente. Construir el srcset directamente bajó el JavaScript de carga inicial de esta página de 105,6 a 100,2 KB, antes de que el informe de abajo sumara 0,6 KB."],
           [rt.b("Field Vitals por 0,6 KB. "), "El cliente de navegador de Amazon CloudWatch RUM pesa 43 KB comprimido. Un informe mínimo con web-vitals, que se descarga cuando la página ya es interactiva, añade 589 bytes de JavaScript de carga inicial por página, y el LCP y el TBT quedaron dentro del ruido entre ejecuciones."],
           [rt.b("Sin hacer: imágenes de portada más pequeñas o precargar fuentes. "), "El mayor elemento pintado es texto y las fuentes se cambian al llegar, así que ninguna de las dos podía mover el LCP."],
         ),
         rt.p(
-          "Las decisiones más grandes se construyeron de las dos maneras y se midieron igual: la API REST de entrega frente a GraphQL (6 peticiones por compilación frente a 13, y lectura de campos tipada), un registro de bloques cargado de una vez frente a bloques cargados bajo demanda (no ahorraba bytes y costaba 396 más), y una compilación en CodeBuild frente a GitHub Actions y AWS CodePipeline.",
+          "Las decisiones más grandes se construyeron de las dos maneras y se midieron igual: la API REST de entrega frente a GraphQL (5 o 6 peticiones por compilación frente a 13, y lectura de campos tipada), un registro de bloques cargado de una vez frente a bloques cargados bajo demanda (no ahorraba bytes y costaba 396 bytes más), y una compilación en CodeBuild frente a GitHub Actions y AWS CodePipeline.",
         ),
-        rt.h2("Comprobado en cada pull request"),
+        rt.h2("Comprobado en cada cambio"),
         rt.p(
-          "La integración continua compila el sitio y hace fallar un pull request cuando alguna de las 8 páginas supera un límite de Lighthouse (LCP 2,5 s, CLS 0,1, TBT 200 ms, móvil, mediana de 3 ejecuciones) o cuando el JavaScript de carga inicial de una página crece más de 2 KB sobre esta compilación. Playwright prueba cada página en los dos idiomas contra los mismos archivos estáticos. Las cifras de visitas reales solo se citan cuando una página tiene visitas suficientes para que signifiquen algo.",
+          "Un cambio falla cuando alguna de las 8 páginas supera un límite de Lighthouse (LCP 2,5 s, CLS 0,1, TBT 200 ms, móvil, mediana de 3 ejecuciones) o cuando el JavaScript de carga inicial de una página crece más de 2 KB sobre esta compilación. El script de medición comprueba ambas cosas en local, y un flujo de GitHub Actions hace las mismas comprobaciones en cada pull request cuando el repositorio se publique. Playwright prueba cada página en los dos idiomas contra los mismos archivos estáticos. Las cifras de visitas reales solo se citan cuando una página tiene visitas suficientes para que signifiquen algo.",
         ),
       ),
     ),
