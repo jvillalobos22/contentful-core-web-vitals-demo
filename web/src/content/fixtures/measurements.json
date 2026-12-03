@@ -1,9 +1,9 @@
 {
-  "label": "baseline",
+  "label": "perf-inline-css-rerun",
   "measuredOn": "2026-12-02",
-  "lcpMs": 763.823,
+  "lcpMs": 681.469,
   "cls": 0,
-  "tbtMs": 65,
-  "firstLoadJsGzipBytes": 101929,
-  "buildSeconds": 17.8
+  "tbtMs": 85,
+  "firstLoadJsGzipBytes": 102604,
+  "buildSeconds": 23.2
 }
