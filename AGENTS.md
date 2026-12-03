@@ -1,6 +1,6 @@
 # Agent instructions
 
-A CMS-driven page builder demo for juanvillalobos.me: Contentful holds composable Sections, a Block Registry renders any Page an editor assembles, statically exported to S3 + CloudFront and rebuilt on publish. Plan: `docs/plan.md`. Decisions so far: `docs/decisions.md` (log) and `docs/adr/` (records).
+A CMS-driven page builder demo for juanvillalobos.me: Contentful holds composable Sections, a Block Registry renders any Page an editor assembles, statically exported to S3 + CloudFront and rebuilt on publish. Plan: `docs/plan.md`. Decisions so far: `docs/decisions.md` (log) and `docs/adr/` (records). Rules to check a diff against: `CODING_STANDARDS.md`.
 
 Layout follows simple-iphone-workout-tracker (npm workspaces, `infra/` CDK app with assertion tests, ADRs, e2e-first tests) and the stack of juanton-dev-portfolio (Next.js 15 App Router, `output: "export"`, CDK to S3 + CloudFront).
 
@@ -12,20 +12,22 @@ Layout follows simple-iphone-workout-tracker (npm workspaces, `infra/` CDK app w
 
 ## Workspaces
 
-- `web/`: the Next.js site. `web/src/content/` is the Content Source boundary; nothing else imports `contentful`.
+- `web/`: the Next.js site (static export into `web/dist`). `web/src/content/` is the Content Source boundary; nothing else imports `contentful` or knows Delivery API shapes (ADR 0001). `web/src/blocks/registry.tsx` is the Block Registry; `web/src/app/` holds thin route files only.
 - `contentful/`: content model as migration scripts, type codegen config, the seed script.
 - `infra/`: the CDK app (S3 + CloudFront, Publish Webhook Lambda, Rebuild, Secrets Manager, budget).
 
 ## Definition of done
 
 - `npm run typecheck`, `npm test`, `npm run build` pass at the root; `npm run e2e` passes for UI changes.
-- Vitest for pure functions and CDK assertions; UI behaviour is proven by Playwright e2e against the built `web/out` (ADR-style rule from simple-iphone-workout-tracker ADR 0007).
+- Vitest for pure functions and CDK assertions; UI behaviour is proven by Playwright e2e against the built `web/dist` (ADR-style rule from simple-iphone-workout-tracker ADR 0007).
 - Every /lab page stays inside the Lighthouse budgets in `web/lighthouserc.cjs` (LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 200 ms, mobile, median of 3).
+- A Content Source change passes `web/src/content/contract.testkit.ts`. A Variation is measured with `npm run measure -- <label>` and its `measurements/<label>.json` is committed.
 
 ## Gotchas
 
-- npm workspaces, not pnpm.
+- npm workspaces, not pnpm. Root scripts use `--workspaces --if-present`, so a workspace without a script is skipped.
 - This machine is memory-tight: run Lighthouse and Playwright only as `flock /tmp/contentful-demo-heavy.lock <command>`, one at a time. Delete `/tmp/cdk.out*` your synths create.
+- `npm run e2e` and `npm run measure` read `web/dist`: build first (measure does its own clean build).
 - No Contentful space exists yet: builds use the Fixture Source unless `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` are set.
 - No AWS credentials on the build machine: infra is proven by `cdk synth` and assertion tests; deploy steps live in `docs/deploy.md`.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
