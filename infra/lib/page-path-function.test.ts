@@ -12,13 +12,16 @@ interface Request {
   cookies: Record<string, unknown>;
 }
 
+type Response = { statusCode: number; headers: { location: { value: string } } };
+type Handler = (event: { request: Request }) => Request | Response;
+
 /**
  * Evaluates the function file the way CloudFront does, as a plain script with a top-level
  * `handler`, in a fresh context with no Node globals.
  */
-function loadHandler(): (event: { request: Request }) => Request {
+function loadHandler(): Handler {
   const source = readFileSync(new URL("./page-path-function.js", import.meta.url), "utf8");
-  const context: { handler?: (event: { request: Request }) => Request } = {};
+  const context: { handler?: Handler } = {};
   runInNewContext(source, context);
   if (typeof context.handler !== "function") throw new Error("no top-level handler");
   return context.handler;
@@ -37,14 +40,13 @@ function viewerRequest(uri: string) {
 
 const handler = loadHandler();
 
-type Response = { statusCode: number; headers: { location: { value: string } } };
 const isResponse = (r: Request | Response): r is Response => "statusCode" in r;
 
 /** The S3 key a URL ends up reading, following at most one redirect, as a browser would. */
 function servedFile(uri: string): string {
-  const first = handler(viewerRequest(uri)) as Request | Response;
+  const first = handler(viewerRequest(uri));
   if (!isResponse(first)) return first.uri.slice(1);
-  const second = handler(viewerRequest(new URL(first.headers.location.value, "https://x").pathname)) as Request | Response;
+  const second = handler(viewerRequest(new URL(first.headers.location.value, "https://x").pathname));
   if (isResponse(second)) throw new Error(`${uri} redirects twice`);
   return second.uri.slice(1);
 }
