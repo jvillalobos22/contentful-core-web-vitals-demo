@@ -1,0 +1,150 @@
+{
+  "date": "2026-12-03T07:55:00.508Z",
+  "latencyMs": 150,
+  "fixtureBuild": {
+    "runs": [
+      19438,
+      22869,
+      19190,
+      19092,
+      21280
+    ],
+    "medianMs": 19438,
+    "spreadMs": 3777
+  },
+  "graphqlBuild": {
+    "runs": [
+      20107,
+      19480,
+      19450,
+      24061,
+      24704
+    ],
+    "medianMs": 20107,
+    "spreadMs": 5254
+  },
+  "mockStats": [
+    {
+      "requests": 13,
+      "responseBytes": 63423,
+      "maxCost": 2400,
+      "operations": {
+        "PageSlugs": {
+          "requests": 2,
+          "cost": 100
+        },
+        "CaseStudies": {
+          "requests": 2,
+          "cost": 2400
+        },
+        "Page": {
+          "requests": 4,
+          "cost": 1547
+        },
+        "CaseStudy": {
+          "requests": 4,
+          "cost": 24
+        }
+      }
+    },
+    {
+      "requests": 13,
+      "responseBytes": 63423,
+      "maxCost": 2400,
+      "operations": {
+        "PageSlugs": {
+          "requests": 2,
+          "cost": 100
+        },
+        "CaseStudies": {
+          "requests": 2,
+          "cost": 2400
+        },
+        "Page": {
+          "requests": 4,
+          "cost": 1547
+        },
+        "CaseStudy": {
+          "requests": 4,
+          "cost": 24
+        }
+      }
+    },
+    {
+      "requests": 13,
+      "responseBytes": 63423,
+      "maxCost": 2400,
+      "operations": {
+        "PageSlugs": {
+          "requests": 2,
+          "cost": 100
+        },
+        "CaseStudies": {
+          "requests": 2,
+          "cost": 2400
+        },
+        "Page": {
+          "requests": 4,
+          "cost": 1547
+        },
+        "CaseStudy": {
+          "requests": 4,
+          "cost": 24
+        }
+      }
+    },
+    {
+      "requests": 13,
+      "responseBytes": 63423,
+      "maxCost": 2400,
+      "operations": {
+        "CaseStudies": {
+          "requests": 2,
+          "cost": 2400
+        },
+        "PageSlugs": {
+          "requests": 2,
+          "cost": 100
+        },
+        "Page": {
+          "requests": 4,
+          "cost": 1547
+        },
+        "CaseStudy": {
+          "requests": 4,
+          "cost": 24
+        }
+      }
+    },
+    {
+      "requests": 13,
+      "responseBytes": 63423,
+      "maxCost": 2400,
+      "operations": {
+        "PageSlugs": {
+          "requests": 2,
+          "cost": 100
+        },
+        "CaseStudies": {
+          "requests": 2,
+          "cost": 2400
+        },
+        "Page": {
+          "requests": 4,
+          "cost": 1547
+        },
+        "CaseStudy": {
+          "requests": 4,
+          "cost": 24
+        }
+      }
+    }
+  ],
+  "distComparison": [
+    "20 of 20 .html/.txt files identical (build ids fjM5RsRgIao9gqC-nwfk6 vs FDG1c2lHgNiSJRH7KNI2q ignored)",
+    "20 of 20 .html/.txt files identical (build ids fjM5RsRgIao9gqC-nwfk6 vs KVTyZDPELCqFsOqQ_zf3e ignored)",
+    "20 of 20 .html/.txt files identical (build ids fjM5RsRgIao9gqC-nwfk6 vs 06ZT74xAyfaCigfFkcd9O ignored)",
+    "20 of 20 .html/.txt files identical (build ids fjM5RsRgIao9gqC-nwfk6 vs zkKR3sOp9AYicER3xxsXf ignored)",
+    "20 of 20 .html/.txt files identical (build ids fjM5RsRgIao9gqC-nwfk6 vs RKB1rLNxDevpwgfqtbVTN ignored)"
+  ]
+}

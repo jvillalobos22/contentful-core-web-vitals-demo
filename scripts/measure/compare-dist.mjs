@@ -5,7 +5,7 @@
 // rows (`self.__next_f.push` scripts in HTML, lines in .txt) are compared as sorted sets; the rest
 // of the HTML must match byte for byte. Exits 1 and lists the differences otherwise.
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join } from "node:path";
 
 const [a, b] = process.argv.slice(2);
 if (!a || !b) {
@@ -34,7 +34,8 @@ const existsManifest = (d) => {
 
 const PUSH = /<script>self\.__next_f\.push\(.*?\)<\/script>/g;
 const normalize = (dir, id) => (file) => {
-  const text = readFileSync(join(dir, file), "utf8").replaceAll(id, "BUILD_ID");
+  // The HTML's leading `<!--id-->` comment spells the id with `-` as `_`.
+  const text = readFileSync(join(dir, file), "utf8").replaceAll(id, "BUILD_ID").replaceAll(id.replaceAll("-", "_"), "BUILD_ID");
   if (file.endsWith(".txt")) return text.split("\n").sort().join("\n");
   return `${text.replace(PUSH, "")}\n${(text.match(PUSH) ?? []).sort().join("\n")}`;
 };
@@ -48,8 +49,14 @@ for (const f of listA.filter((f) => !listB.includes(f))) problems.push(`only in 
 for (const f of listB.filter((f) => !listA.includes(f))) problems.push(`only in ${b}: ${f}`);
 let same = 0;
 for (const f of listA.filter((f) => listB.includes(f))) {
-  if (readA(f) === readB(f)) same += 1;
-  else problems.push(`differs: ${relative(".", join(a, f))}`);
+  const [textA, textB] = [readA(f), readB(f)];
+  if (textA === textB) {
+    same += 1;
+    continue;
+  }
+  let at = 0;
+  while (textA[at] === textB[at]) at += 1;
+  problems.push(`differs: ${f} at char ${at}\n  A: ${JSON.stringify(textA.slice(Math.max(0, at - 80), at + 120))}\n  B: ${JSON.stringify(textB.slice(Math.max(0, at - 80), at + 120))}`);
 }
 console.log(`${same} of ${new Set([...listA, ...listB]).size} .html/.txt files identical (build ids ${idA} vs ${idB} ignored)`);
 if (problems.length) {
