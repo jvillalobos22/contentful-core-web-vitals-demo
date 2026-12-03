@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { Match, type Template } from "aws-cdk-lib/assertions";
 import { describe, expect, it } from "vitest";
+import { FIELD_VITALS_PATH } from "./field-vitals.js";
 import { HTML_EDGE_TTL, IMMUTABLE_ONE_YEAR, NO_CACHE, NOT_FOUND_PAGE, STATIC_ASSETS_PATH } from "./site-stack.js";
 import { refId, type Resource, TEST_BUDGET_EMAIL, templates } from "./test-app.js";
 
@@ -141,7 +142,7 @@ describe("SiteStack page path function", () => {
 describe("SiteStack caching", () => {
   it("serves Pages no-cache to browsers and keeps them at the edge for 5 minutes at most", () => {
     const config = distributionConfig(template);
-    expect(config.CacheBehaviors.map((b: any) => b.PathPattern)).toEqual(["_next/static/*"]);
+    expect(config.CacheBehaviors.map((b: any) => b.PathPattern)).toEqual(["_next/static/*", FIELD_VITALS_PATH]);
     expect(cacheControlFor(template, config.DefaultCacheBehavior)).toBe("no-cache");
     expect(NO_CACHE).toBe("no-cache");
     expect(HTML_EDGE_TTL.toSeconds()).toBe(300);
@@ -174,7 +175,8 @@ describe("SiteStack deployment", () => {
   });
 
   it("logs its Lambda to a group kept for 30 days", () => {
-    template.resourceCountIs("AWS::Logs::LogGroup", 1);
+    // The other group is Field Vitals' (field-vitals.test.ts).
+    template.resourceCountIs("AWS::Logs::LogGroup", 2);
     template.hasResource("AWS::Logs::LogGroup", {
       DeletionPolicy: "Delete",
       Properties: { RetentionInDays: 30 },

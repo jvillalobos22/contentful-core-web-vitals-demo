@@ -19,6 +19,7 @@ import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { BlockPublicAccess, Bucket, BucketEncryption } from "aws-cdk-lib/aws-s3";
 import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import type { Construct } from "constructs";
+import { FieldVitals } from "./field-vitals.js";
 
 const ONE_YEAR = Duration.days(365);
 
@@ -147,7 +148,7 @@ export class SiteStack extends Stack {
       },
       // OAC can't list the bucket, so a missing object is a 403, not a 404. Both become
       // the export's 404 page with a real 404 status. Distribution-wide is fine here
-      // (unlike the workout tracker): this distribution has no API behind it.
+      // (unlike the workout tracker): the only non-S3 origin, `/rum`, never answers 403 or 404.
       errorResponses: [403, 404].map((httpStatus) => ({
         httpStatus,
         responseHttpStatus: 404,
@@ -155,6 +156,8 @@ export class SiteStack extends Stack {
         ttl: Duration.minutes(1),
       })),
     });
+
+    new FieldVitals(this, "FieldVitals", { distribution: this.distribution, responseHeadersPolicy: htmlHeaders });
 
     // Uploads the local `web/dist` and invalidates everything. `prune: false` keeps the
     // previous build's `_next/static/*` for tabs still on old HTML. Its Lambda logs to an
