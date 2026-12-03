@@ -33,7 +33,7 @@ const PLAN: Record<string, string[]> = {
   sectionCaseStudyList: ["heading", "caseStudies", "limit"],
   sectionRichText: ["internalName", "body"],
   sectionMedia: ["image", "alt", "caption"],
-  sectionMetrics: ["heading", "metrics"],
+  sectionMetrics: ["heading", "metrics", "layout"],
   sectionCta: ["internalName", "cta", "tone"],
   caseStudy: ["title", "slug", "summary", "role", "stack", "metrics", "heroImage", "body", "publishedDate"],
   featureItem: ["title", "body", "icon"],

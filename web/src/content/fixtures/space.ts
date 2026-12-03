@@ -441,6 +441,7 @@ const howItWorksSections: CdaEntry[] = [
   entry("how-metrics", "sectionMetrics", {
     heading: t("Measured on this build", "Medido en esta compilación"),
     metrics: shared(measurementMetrics.map((metric) => entryLink(metric.sys.id))),
+    layout: shared("tabs"),
   }),
   entry("how-hosting", "sectionMedia", {
     image: shared(assetLink("asset-portfolio-architecture")),

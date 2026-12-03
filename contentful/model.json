@@ -784,6 +784,23 @@
               }
             ]
           }
+        },
+        {
+          "id": "layout",
+          "name": "Layout",
+          "type": "Symbol",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "in": [
+                "grid",
+                "tabs"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -1218,7 +1235,16 @@
           }
         }
       },
-      "controls": []
+      "controls": [
+        {
+          "fieldId": "layout",
+          "widgetNamespace": "builtin",
+          "widgetId": "radio",
+          "settings": {
+            "helpText": "grid = every number at once (default), tabs = one number at a time."
+          }
+        }
+      ]
     },
     {
       "sys": {

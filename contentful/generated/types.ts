@@ -148,6 +148,7 @@ export type TypeSectionMedia<Modifiers extends ChainModifiers = undefined, Local
 export interface TypeSectionMetricsFields {
   heading?: EntryFieldTypes.Symbol;
   metrics: EntryFieldTypes.Array<EntryFieldTypes.EntryLink<TypeMetricSkeleton>>;
+  layout?: EntryFieldTypes.Symbol<"grid" | "tabs">;
 }
 
 export type TypeSectionMetricsSkeleton = EntrySkeletonType<TypeSectionMetricsFields, "sectionMetrics">;
@@ -325,6 +326,7 @@ export interface SectionMediaEntry {
 export interface SectionMetricsFields {
   heading?: string;
   metrics: MetricEntry[];
+  layout?: "grid" | "tabs";
 }
 
 export interface SectionMetricsEntry {

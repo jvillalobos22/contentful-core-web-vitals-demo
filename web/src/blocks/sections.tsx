@@ -1,8 +1,10 @@
-// One server component per Section content type. None ships JavaScript to the browser.
+// One server component per Section content type. Only a Metrics Section with layout "tabs"
+// ships JavaScript to the browser, through the MetricTabs client component.
 import { CaseStudyCardLink } from "@/components/CaseStudyCardLink";
 import { CtaLink } from "@/components/CtaLink";
 import { FeatureIcon } from "@/components/FeatureIcon";
 import { MetricList } from "@/components/MetricList";
+import { MetricTabs } from "@/components/MetricTabs";
 import { Picture } from "@/components/Picture";
 import { RichTextBody } from "@/components/RichTextBody";
 import { BLOCKS, type Block } from "@contentful/rich-text-types";
@@ -114,7 +116,11 @@ export function MetricsBlock({ section }: BlockProps<"sectionMetrics">) {
           {section.heading}
         </h2>
       )}
-      <MetricList metrics={section.metrics} />
+      {section.layout === "tabs" ? (
+        <MetricTabs metrics={section.metrics} sectionId={section.id} labelledBy={section.heading ? headingId(section.id) : undefined} />
+      ) : (
+        <MetricList metrics={section.metrics} />
+      )}
     </section>
   );
 }

@@ -197,6 +197,7 @@ export function createFixtureSource(space: CdaSpace): ContentSource {
           id,
           heading: f.optionalText("heading"),
           metrics: f.entries("metrics").map((m) => mapMetric(m, locale)),
+          layout: f.oneOf("layout", ["grid", "tabs"] as const, "grid"),
         };
       case "sectionCta": {
         const cta = f.entry("cta") ?? fail(entry, "cta", "is required");

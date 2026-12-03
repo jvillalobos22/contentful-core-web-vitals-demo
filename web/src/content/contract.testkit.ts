@@ -103,6 +103,14 @@ export function runContentSourceContract(name: string, makeSource: () => Content
       }
     });
 
+    it("reads a Metrics Section's layout in both Locales", async () => {
+      for (const locale of LOCALES) {
+        const metrics = sectionOf((await source.getPage("how-it-works", locale))!, "sectionMetrics");
+        expect(metrics.layout).toBe("tabs");
+        expect(metrics.metrics.length).toBeGreaterThan(1);
+      }
+    });
+
     it("returns null for a slug that does not exist", async () => {
       expect(await source.getPage("no-such-page", "en")).toBeNull();
       expect(await source.getCaseStudy("no-such-case-study", "es")).toBeNull();

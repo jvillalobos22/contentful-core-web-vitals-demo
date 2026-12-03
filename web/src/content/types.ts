@@ -122,6 +122,8 @@ export interface SectionMetrics {
   id: string;
   heading: string | null;
   metrics: Metric[];
+  /** grid shows every Metric at once; tabs shows one at a time and is the one interactive block. */
+  layout: "grid" | "tabs";
 }
 
 export interface SectionCta {
