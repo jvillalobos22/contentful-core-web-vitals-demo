@@ -1,5 +1,7 @@
 # The /lab site is served from a private S3 bucket behind CloudFront, on the distribution's own domain for now
 
+> The page-path mapping below (`/lab` → `lab.html`, `trailingSlash: false`) is superseded by [ADR 0004](0004-page-urls-end-in-a-slash.md). The rest stands.
+
 The statically exported site (`web/dist`) lives in a private S3 bucket that only CloudFront reads, through Origin Access Control. It is served at the distribution's generated `dxxxx.cloudfront.net` name, with no Route 53 record, no ACM certificate and no change to the `juanvillalobos.me` zone. A viewer-request CloudFront Function maps Page URLs (`/lab/how-it-works`) to the export's files (`lab/how-it-works.html`). Content-hashed `_next/static/*` is immutable for a year. Pages are `no-cache` in the browser and kept at the edge for at most 5 minutes, and every Rebuild invalidates `/*`. All of it is defined in CDK under `infra/`, as stacks prefixed `LabDemo` in `us-east-1`.
 
 Why: the plan keeps the demo a static export (docs/plan.md, "How the site renders"), so visitors never call Contentful and pages stay fast. The owner's site already runs on S3 + CloudFront from CDK (juanton-dev-portfolio), so the demo shows the same stack done carefully. Whether the demo ends up at `juanvillalobos.me/lab` or on a subdomain is still an open question in the plan. The default domain works for both answers and touches nothing the portfolio owns.

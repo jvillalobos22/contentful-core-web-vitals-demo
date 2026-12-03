@@ -17,14 +17,13 @@ Every stack id starts with `LabDemo`, so nothing here collides with the portfoli
 
 ### Page paths
 
-Next's static export with `trailingSlash: false` writes `/lab` as `lab.html` and `/lab/how-it-works` as `lab/how-it-works.html`. S3 has no index or extension lookup behind OAC, so `lib/page-path-function.js` (a `cloudfront-js-2.0` function on the default behaviour's viewer request) rewrites the URI:
+Next's static export uses `trailingSlash: true` (`web/next.config.ts`), so every Page is `<route>/index.html` and the site's links, canonicals and hreflang end in `/`. S3 has no index lookup behind OAC, so `lib/page-path-function.js` (a `cloudfront-js-2.0` function on the default behaviour's viewer request) does it ([ADR 0004](../docs/adr/0004-page-urls-end-in-a-slash.md)):
 
-- `/` → `/index.html`
-- `/lab` and `/lab/` → `/lab.html`
-- `/es/lab/work/foo` → `/es/lab/work/foo.html`
-- a path whose last segment has a `.` (`/_next/static/...`, `/lab.txt`, `/favicon.ico`) passes through unchanged.
+- `/`, `/lab/`, `/es/lab/work/foo/` → rewritten to `<uri>index.html`
+- `/lab`, `/es/lab/work/foo` → 301 to the same path with a trailing `/`, query string kept
+- a path whose last segment has a `.` (`/_next/static/...`, `/404.html`, `/favicon.ico`) passes through unchanged.
 
-If the web workspace switches to `trailingSlash: true`, this function must map to `<path>/index.html` instead. `lib/page-path-function.test.ts` evaluates the file the way CloudFront does.
+`lib/page-path-function.test.ts` evaluates the file the way CloudFront does, and checks that every HTML file in `web/dist` (or a recorded file list when there is no build) is served from its clean URL.
 
 ### Caching
 
