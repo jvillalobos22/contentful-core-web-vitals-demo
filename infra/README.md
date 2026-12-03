@@ -11,6 +11,9 @@ Every stack id starts with `LabDemo`, so nothing here collides with the portfoli
 | `LabDemoSiteStack` | Private S3 bucket behind CloudFront (Origin Access Control, HTTPS only), no custom domain. A viewer-request CloudFront Function maps Page URLs to the static export's files ([Page paths](#page-paths)). Caching per [Caching](#caching). Security headers (nosniff, `X-Frame-Options: DENY`, strict-origin-when-cross-origin, HSTS one year). A missing object (403 under OAC, or 404) gets `/404.html` with status 404. A `BucketDeployment` uploads the local `web/dist` on deploy. A monthly cost budget ([Budget alert email](#budget-alert-email)). The Preview's own bucket and distribution, built by the same code, with `X-Robots-Tag: noindex, nofollow` on every response ([Preview path](#preview-path)). Outputs `SiteUrl`, `DistributionDomainName`, `DistributionId`, `BucketName`, `PreviewUrl`, `PreviewDistributionId`, `PreviewBucketName`. | Hand |
 | `LabDemoSecretsStack` | Three Secrets Manager secrets, all `RETAIN`: `ContentfulDeliverySecret` (JSON `{"spaceId","deliveryToken"}`, read by the Rebuild), `ContentfulPreviewSecret` (JSON `{"spaceId","previewToken"}`, read by the Preview build only, so the Rebuild can't read drafts), `WebhookSecret` (48 random alphanumerics, generated). Outputs each ARN. | Hand |
 | `LabDemoRebuildStack` | The publish and preview paths: the Publish Webhook (a Node 22 Lambda behind a public function URL), the `LabDemoRebuild` CodeBuild project and the `LabDemoPreview` one. Both projects build from a zip of the repo in this stack's versioned `SourceBucket` (default), or GitHub. Every log group keeps 30 days. Outputs `WebhookUrl`, `RebuildProjectName`, `PreviewProjectName`, `SourceArchiveUri`. See [Publish path](#publish-path) and [Preview path](#preview-path). | Hand |
+| `LabDemoSiteStack` | Private S3 bucket behind CloudFront (Origin Access Control, HTTPS only), no custom domain. A viewer-request CloudFront Function maps Page URLs to the static export's files ([Page paths](#page-paths)). Caching per [Caching](#caching). Security headers (nosniff, `X-Frame-Options: DENY`, strict-origin-when-cross-origin, HSTS one year). A missing object (403 under OAC, or 404) gets `/404.html` with status 404. `/rum` goes to the Field Vitals Lambda ([Field Vitals](#field-vitals)). A `BucketDeployment` uploads the local `web/dist` on deploy. A monthly cost budget ([Budget alert email](#budget-alert-email)). Outputs `SiteUrl`, `DistributionDomainName`, `DistributionId`, `BucketName`. | Hand |
+| `LabDemoSecretsStack` | Three Secrets Manager secrets, all `RETAIN`: `ContentfulDeliverySecret` (JSON `{"spaceId","deliveryToken"}`, read by the Rebuild), `ContentfulPreviewSecret` (the Preview API token, read by nothing yet; kept apart so the Rebuild can't read drafts), `WebhookSecret` (48 random alphanumerics, generated). Outputs each ARN. | Hand |
+| `LabDemoRebuildStack` | The publish path: the Publish Webhook (a Node 22 Lambda behind a public function URL) and the `LabDemoRebuild` CodeBuild project. Source is a zip of the repo in this stack's versioned `SourceBucket` (default), or GitHub. Both log groups keep 30 days. Outputs `WebhookUrl`, `RebuildProjectName`, `SourceArchiveUri`. See [Publish path](#publish-path). | Hand |
 | `LabDemoGithubOidcStack` | The `labdemo-github-deploy` role a later CI deploys with. It trusts only `main` of `jvillalobos22/contentful-page-builder-demo`, by GitHub's immutable OIDC subject, and may only assume the CDK bootstrap roles. It imports the account's existing GitHub OIDC provider (the workout tracker's `GithubOidcStack` owns it; an account has one per URL). The repo id is `0` until the repo exists on GitHub, so nothing can assume the role yet ([OIDC subject](#oidc-subject)). | Hand, once CI exists |
 
 `lib/app.test.ts` locks the stack names, and `lib/site-stack.test.ts` locks the live distribution's logical id: a replaced distribution moves the site to a new `cloudfront.net` name.
@@ -31,6 +34,41 @@ CloudFront sets `Cache-Control`, so neither the deployment nor a Rebuild's `aws 
 
 - `_next/static/*` (content-hashed): `public, max-age=31536000, immutable`, at the edge for a year.
 - Everything else (Pages, RSC `.txt` payloads, icons): `no-cache` in the browser, at the edge for at most 5 minutes. Each Rebuild invalidates `/*`, so the TTL only bounds staleness when something writes the bucket without invalidating.
+
+## Field Vitals
+
+Real visits report LCP, INP and CLS ([ADR 0006](../docs/adr/0006-field-vitals-through-a-same-origin-beacon-and-emf.md)). Each page loads web-vitals after hydration and, when hidden, beacons `{"p":"/es/lab/how-it-works/","LCP":684,"INP":48,"CLS":0.0123}` to `/rum` on the same distribution. That behaviour forwards no cookies, query strings or viewer headers, caches nothing, and goes to the `FieldVitals` Lambda (`lib/field-vitals.ts`, `lambda/field-vitals.ts`, reserved concurrency 2, logs kept 90 days). It answers `204`, or `400` for anything that isn't a beacon for a `/lab` or `/es/lab` path, `413` over 1 KB, `405` for a method other than POST. A valid beacon becomes one Embedded Metric Format line: metrics `LCP` and `INP` (Milliseconds) and `CLS` (None) in the `LabDemo/FieldVitals` namespace, dimension `Route` (`/lab/`, `/lab/[slug]/` or `/lab/work/[slug]/`, Locale dropped), plus the exact `path`.
+
+The sample rate is `NEXT_PUBLIC_FIELD_VITALS_SAMPLE_RATE` (0 to 1, default 1) at build time: set it in the Rebuild's environment to lower it.
+
+**p75 per Route** (CloudWatch metrics, 15 months), e.g. LCP on Pages over the last week:
+
+```sh
+aws cloudwatch get-metric-statistics --namespace LabDemo/FieldVitals --metric-name LCP \
+  --dimensions Name=Route,Value=/lab/[slug]/ --extended-statistics p75 --period 604800 \
+  --start-time "$(date -u -d '7 days ago' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)"
+```
+
+In the console: CloudWatch → Metrics → `LabDemo/FieldVitals` → `Route`, pick the three metrics, statistic `p75`, period 1 day or 1 week. Metrics Insights (`SELECT …`) has no percentiles, so use the statistic, not a query. `SampleCount` is the number of beacons behind each p75.
+
+**p75 per path** (Logs Insights on the `FieldVitals` log group, 90 days):
+
+```
+filter ispresent(Route)
+| stats count(LCP) as lcp_n, pct(LCP, 75) as lcp_p75,
+        count(INP) as inp_n, pct(INP, 75) as inp_p75,
+        count(CLS) as cls_n, pct(CLS, 75) as cls_p75
+  by path
+| sort lcp_n desc
+```
+
+Replace `by path` with `by Route` for the Route view over the same window. Quote a p75 only next to its count: a portfolio gets few visits (docs/plan.md, "Be honest about field data").
+
+No CloudWatch dashboard is defined: the account's first three are free and this demo would not be the only one, so a fourth costs $3 a month to show what the two queries above show.
+
+Cost (estimated): Lambda, CloudFront requests and log ingestion are under a cent a month at 10,000 page views. Custom metrics are 3 Routes × 3 metrics = 9, billed only for the hours they receive data, at most $2.70 a month, and within the free tier's 10 together with the Rebuild's `PublishToLiveSeconds`. The Route dimension has three values whatever a beacon claims, so forged beacons cannot add metrics.
+
+**Deploy note.** Reserved concurrency needs 10 unreserved executions left in the account. A new account whose total Lambda concurrency is 10 fails the deploy with `ReservedConcurrentExecutions ... below its minimum value`; request a higher quota (Service Quotas → Lambda → Concurrent executions) first.
 
 ## Publish path
 

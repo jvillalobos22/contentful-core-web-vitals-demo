@@ -20,6 +20,7 @@ import { LogGroup, RetentionDays } from "aws-cdk-lib/aws-logs";
 import { BlockPublicAccess, Bucket, BucketEncryption } from "aws-cdk-lib/aws-s3";
 import { BucketDeployment, Source } from "aws-cdk-lib/aws-s3-deployment";
 import type { Construct } from "constructs";
+import { FieldVitals } from "./field-vitals.js";
 
 const ONE_YEAR = Duration.days(365);
 
@@ -167,7 +168,8 @@ export class SiteStack extends Stack {
         },
         // OAC can't list the bucket, so a missing object is a 403, not a 404. Both become
         // the export's 404 page with a real 404 status. Distribution-wide is fine here
-        // (unlike the workout tracker): this distribution has no API behind it.
+        // (unlike the workout tracker): the only non-S3 origin, the live site's `/rum`, never
+        // answers 403 or 404.
         errorResponses: [403, 404].map((httpStatus) => ({
           httpStatus,
           responseHttpStatus: 404,
@@ -175,13 +177,15 @@ export class SiteStack extends Stack {
           ttl: Duration.minutes(1),
         })),
       });
-      return { bucket, distribution };
+      return { bucket, distribution, htmlHeaders };
     };
 
-    ({ bucket: this.bucket, distribution: this.distribution } = hostSite(
+    const site = hostSite(
       { bucket: "SiteBucket", htmlHeaders: "HtmlHeaders", immutableHeaders: "ImmutableHeaders", distribution: "SiteDistribution" },
       { comment: "Contentful page builder demo (/lab)" },
-    ));
+    );
+    this.bucket = site.bucket;
+    this.distribution = site.distribution;
 
     // The Preview: drafts, so no search engine may index it, whatever the HTML says. Empty
     // until the first Preview build; nothing deploys the local `web/dist` here.
@@ -197,6 +201,8 @@ export class SiteStack extends Stack {
         extraHeaders: [{ header: "X-Robots-Tag", value: PREVIEW_ROBOTS, override: true }],
       },
     ));
+
+    new FieldVitals(this, "FieldVitals", { distribution: this.distribution, responseHeadersPolicy: site.htmlHeaders });
 
     // Uploads the local `web/dist` and invalidates everything. `prune: false` keeps the
     // previous build's `_next/static/*` for tabs still on old HTML. Its Lambda logs to an
