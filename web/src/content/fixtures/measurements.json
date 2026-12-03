@@ -1,9 +1,9 @@
 {
   "label": "baseline",
   "measuredOn": "2026-12-02",
-  "lcpMs": 763.405,
+  "lcpMs": 763.823,
   "cls": 0,
-  "tbtMs": 64,
+  "tbtMs": 65,
   "firstLoadJsGzipBytes": 101929,
-  "buildSeconds": 17.9
+  "buildSeconds": 17.8
 }

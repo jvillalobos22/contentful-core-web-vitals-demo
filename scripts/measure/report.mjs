@@ -115,7 +115,7 @@ const report = {
   label,
   measuredAt: new Date().toISOString(),
   measuredOn: new Date().toLocaleDateString("en-CA"),
-  git: { commit: git("rev-parse", "HEAD"), branch: git("rev-parse", "--abbrev-ref", "HEAD"), dirty: git("status", "--porcelain") !== "" },
+  git: { commit: git("rev-parse", "HEAD"), branch: git("rev-parse", "--abbrev-ref", "HEAD"), dirty: git("status", "--porcelain", "--", ".", ":!measurements") !== "" },
   machine: { node: process.version, cpus: os.cpus().length, totalMemoryMb: Math.round(os.totalmem() / 2 ** 20), freeMemoryMb: Math.round(os.freemem() / 2 ** 20) },
   build: { cleanBuildSeconds: Math.round(Number(buildMsArg) / 100) / 10 },
   firstLoadJs: { compression: "gzip -9", maxGzipBytes: Math.max(...jsRoutes.map((r) => r.gzipBytes)), routes: jsRoutes },
