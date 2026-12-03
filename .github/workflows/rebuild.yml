@@ -1,0 +1,80 @@
+# The Rebuild: fetch every published Page from Contentful, export the site, deploy it to
+# the site bucket and invalidate CloudFront. Started by the Publish Webhook Lambda
+# (repository_dispatch, infra/lambda/github-dispatch-rebuild-trigger.ts) or by hand.
+#
+# Setup (infra/README.md): Actions secrets CONTENTFUL_SPACE_ID and
+# CONTENTFUL_DELIVERY_TOKEN; Actions variables AWS_DEPLOY_ROLE_ARN (LabDemoGithubOidcStack),
+# SITE_BUCKET and DISTRIBUTION_ID (LabDemoSiteStack outputs).
+name: Rebuild
+run-name: Rebuild ${{ github.event.client_payload.dispatch_id || 'by hand' }}
+
+on:
+  repository_dispatch:
+    types: [contentful-publish]
+  workflow_dispatch:
+
+# The debounce. One Rebuild runs at a time; a run queued behind it waits, and a newer
+# queued run cancels the older waiting one. The waiting run fetches content only after
+# the running one finishes, so it includes every publish it replaced: a burst of
+# publishes costs at most two Rebuilds. Never cancel in progress: a cancelled run could
+# stop halfway through the sync.
+concurrency:
+  group: rebuild
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SITE_DIR: web/dist
+      SITE_BUCKET: ${{ vars.SITE_BUCKET }}
+      DISTRIBUTION_ID: ${{ vars.DISTRIBUTION_ID }}
+      # Epoch seconds the Publish Webhook received the newest publish; empty for a run by hand.
+      PUBLISHED_AT: ${{ github.event.client_payload.published_at }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build from published content
+        run: npm run build
+        env:
+          CONTENTFUL_SPACE_ID: ${{ secrets.CONTENTFUL_SPACE_ID }}
+          CONTENTFUL_DELIVERY_TOKEN: ${{ secrets.CONTENTFUL_DELIVERY_TOKEN }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      # Hashed assets first and never deleted: new HTML never points at a chunk that isn't
+      # uploaded yet, and a tab on the old HTML keeps its chunks.
+      - name: Sync hashed assets
+        run: aws s3 sync "$SITE_DIR/_next/static" "s3://$SITE_BUCKET/_next/static"
+
+      # Then the Pages. --delete drops unpublished Pages; the exclude keeps old chunks.
+      - name: Sync Pages
+        run: aws s3 sync "$SITE_DIR" "s3://$SITE_BUCKET" --delete --exclude "_next/static/*"
+
+      # "Live" means every edge serves the new HTML, so wait for the invalidation.
+      - name: Invalidate CloudFront
+        run: |
+          INVALIDATION_ID=$(aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths "/*" --query Invalidation.Id --output text)
+          aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$INVALIDATION_ID"
+
+      - name: Record publish to live
+        if: env.PUBLISHED_AT != ''
+        run: |
+          PUBLISH_TO_LIVE_SECONDS=$(( $(date +%s) - PUBLISHED_AT ))
+          echo "PUBLISH_TO_LIVE_SECONDS=$PUBLISH_TO_LIVE_SECONDS"
+          echo "Publish to live: **${PUBLISH_TO_LIVE_SECONDS} s** (publish received at $(date -u -d "@$PUBLISHED_AT" +%FT%TZ))" >> "$GITHUB_STEP_SUMMARY"
