@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { CfnOutput, Duration, RemovalPolicy, Stack, type StackProps } from "aws-cdk-lib";
 import type { Distribution } from "aws-cdk-lib/aws-cloudfront";
 import {
+  type BuildEnvironmentVariable,
   BuildEnvironmentVariableType,
   BuildSpec,
   ComputeType,
@@ -17,10 +18,11 @@ import { BlockPublicAccess, Bucket, BucketEncryption, type IBucket } from "aws-c
 import type { ISecret } from "aws-cdk-lib/aws-secretsmanager";
 import type { Construct } from "constructs";
 import { REBUILD_BUILDSPEC } from "./rebuild-buildspec.js";
-import { DELIVERY_SECRET_KEYS } from "./secrets-stack.js";
+import { DELIVERY_SECRET_KEYS, PREVIEW_SECRET_KEYS } from "./secrets-stack.js";
 
-/** The CodeBuild project's name, fixed so `aws codebuild start-build --project-name` is copy-pasteable. */
+/** The CodeBuild projects' names, fixed so `aws codebuild start-build --project-name` is copy-pasteable. */
 export const REBUILD_PROJECT_NAME = "LabDemoRebuild";
+export const PREVIEW_PROJECT_NAME = "LabDemoPreview";
 /** Where the owner uploads the repo archive when the source is S3 (infra/README.md). */
 export const SOURCE_ARCHIVE_KEY = "source.zip";
 /** CloudWatch namespace of the `PublishToLiveSeconds` metric each Rebuild reports. */
@@ -38,8 +40,13 @@ export type RebuildSource = { kind: "s3" } | { kind: "github"; owner: string; re
 export interface RebuildStackProps extends StackProps {
   siteBucket: IBucket;
   distribution: Distribution;
+  /** The Preview's bucket and distribution (`SiteStack.previewBucket`, `.previewDistribution`). */
+  previewBucket: IBucket;
+  previewDistribution: Distribution;
   /** JSON `{ spaceId, deliveryToken }` (`SecretsStack.contentfulDelivery`). */
   contentfulDelivery: ISecret;
+  /** JSON `{ spaceId, previewToken }` (`SecretsStack.contentfulPreview`). */
+  contentfulPreview: ISecret;
   /** The shared secret the Contentful webhook sends (`SecretsStack.webhookSecret`). */
   webhookSecret: ISecret;
   source: RebuildSource;
@@ -53,13 +60,20 @@ export interface RebuildStackProps extends StackProps {
  * Contentful delivery token, syncs `web/dist` to the site bucket, invalidates the
  * distribution and reports publish→live seconds.
  *
- * IAM: the Lambda may read only the webhook secret and start/list/read builds of this
- * one project. The project may read only the delivery secret (never the preview token),
- * write only the site bucket, invalidate only this distribution, and put metrics only in
- * `METRIC_NAMESPACE`.
+ * The Preview path (ADR 0005) is the same webhook and buildspec on a second project:
+ * draft saves start a Preview build, which builds with `NEXT_PUBLIC_PREVIEW=1` and the
+ * preview token, and deploys to the Preview's bucket and distribution. A second project,
+ * not the same one with an environment override, because a project's role is what may
+ * read a secret: one role for both builds would let the live build read drafts.
+ *
+ * IAM: the Lambda may read only the webhook secret and start/list/read builds of these
+ * two projects. Each project may read only its own Contentful secret, write only its own
+ * bucket and invalidate only its own distribution; only the Rebuild puts metrics, and
+ * only in `METRIC_NAMESPACE`.
  */
 export class RebuildStack extends Stack {
   readonly project: Project;
+  readonly previewProject: Project;
   readonly webhook: NodejsFunction;
 
   constructor(scope: Construct, id: string, props: RebuildStackProps) {
@@ -67,55 +81,104 @@ export class RebuildStack extends Stack {
 
     const { source, sourceBucket } = this.buildSource(props.source);
 
-    this.project = new Project(this, "RebuildProject", {
-      projectName: REBUILD_PROJECT_NAME,
-      description: "Rebuilds the /lab site from published Contentful content and deploys it",
-      source,
-      buildSpec: BuildSpec.fromObjectToYaml(REBUILD_BUILDSPEC),
-      environment: {
-        buildImage: LinuxBuildImage.STANDARD_7_0,
-        computeType: ComputeType.SMALL,
+    /**
+     * A project running the shared buildspec with `contentEnv` (what to fetch and how),
+     * deploying to one bucket and distribution. With `metricNamespace`, it reports
+     * publish→live there; without, the buildspec skips the metric.
+     */
+    const buildProject = (
+      ids: { project: string; logs: string },
+      { projectName, description, bucket, distribution, contentEnv, metricNamespace }: {
+        projectName: string;
+        description: string;
+        bucket: IBucket;
+        distribution: Distribution;
+        contentEnv: Record<string, BuildEnvironmentVariable>;
+        metricNamespace?: string;
       },
-      environmentVariables: {
-        CONTENTFUL_SPACE_ID: {
-          type: BuildEnvironmentVariableType.SECRETS_MANAGER,
-          value: `${props.contentfulDelivery.secretArn}:${DELIVERY_SECRET_KEYS.spaceId}`,
+    ) => {
+      const project = new Project(this, ids.project, {
+        projectName,
+        description,
+        source,
+        buildSpec: BuildSpec.fromObjectToYaml(REBUILD_BUILDSPEC),
+        environment: {
+          buildImage: LinuxBuildImage.STANDARD_7_0,
+          computeType: ComputeType.SMALL,
         },
-        CONTENTFUL_DELIVERY_TOKEN: {
-          type: BuildEnvironmentVariableType.SECRETS_MANAGER,
-          value: `${props.contentfulDelivery.secretArn}:${DELIVERY_SECRET_KEYS.deliveryToken}`,
+        environmentVariables: {
+          ...contentEnv,
+          SITE_DIR: { value: SITE_DIR },
+          SITE_BUCKET: { value: bucket.bucketName },
+          DISTRIBUTION_ID: { value: distribution.distributionId },
+          ...(metricNamespace && { METRIC_NAMESPACE: { value: metricNamespace } }),
         },
-        SITE_DIR: { value: SITE_DIR },
-        SITE_BUCKET: { value: props.siteBucket.bucketName },
-        DISTRIBUTION_ID: { value: props.distribution.distributionId },
-        METRIC_NAMESPACE: { value: METRIC_NAMESPACE },
-      },
-      timeout: Duration.minutes(20),
-      logging: {
-        cloudWatch: {
-          logGroup: new LogGroup(this, "RebuildLogs", {
-            retention: RetentionDays.ONE_MONTH,
-            removalPolicy: RemovalPolicy.DESTROY,
+        timeout: Duration.minutes(20),
+        logging: {
+          cloudWatch: {
+            logGroup: new LogGroup(this, ids.logs, {
+              retention: RetentionDays.ONE_MONTH,
+              removalPolicy: RemovalPolicy.DESTROY,
+            }),
+          },
+        },
+      });
+      // `aws s3 sync --delete` lists, puts and deletes; nothing else in the account.
+      // Each SECRETS_MANAGER variable grants read on its secret, and only that one.
+      bucket.grantReadWrite(project);
+      distribution.grantCreateInvalidation(project);
+      distribution.grant(project, "cloudfront:GetInvalidation");
+      if (metricNamespace) {
+        project.addToRolePolicy(
+          new PolicyStatement({
+            actions: ["cloudwatch:PutMetricData"],
+            // PutMetricData has no resource ARNs; the namespace condition is the scope.
+            resources: ["*"],
+            conditions: { StringEquals: { "cloudwatch:namespace": metricNamespace } },
           }),
-        },
-      },
+        );
+      }
+      return project;
+    };
+
+    const secretValue = (secret: ISecret, key: string): BuildEnvironmentVariable => ({
+      type: BuildEnvironmentVariableType.SECRETS_MANAGER,
+      value: `${secret.secretArn}:${key}`,
     });
 
-    // `aws s3 sync --delete` lists, puts and deletes; nothing else in the account.
-    props.siteBucket.grantReadWrite(this.project);
-    props.distribution.grantCreateInvalidation(this.project);
-    props.distribution.grant(this.project, "cloudfront:GetInvalidation");
-    this.project.addToRolePolicy(
-      new PolicyStatement({
-        actions: ["cloudwatch:PutMetricData"],
-        // PutMetricData has no resource ARNs; the namespace condition is the scope.
-        resources: ["*"],
-        conditions: { StringEquals: { "cloudwatch:namespace": METRIC_NAMESPACE } },
-      }),
+    this.project = buildProject(
+      { project: "RebuildProject", logs: "RebuildLogs" },
+      {
+        projectName: REBUILD_PROJECT_NAME,
+        description: "Rebuilds the /lab site from published Contentful content and deploys it",
+        bucket: props.siteBucket,
+        distribution: props.distribution,
+        contentEnv: {
+          CONTENTFUL_SPACE_ID: secretValue(props.contentfulDelivery, DELIVERY_SECRET_KEYS.spaceId),
+          CONTENTFUL_DELIVERY_TOKEN: secretValue(props.contentfulDelivery, DELIVERY_SECRET_KEYS.deliveryToken),
+        },
+        metricNamespace: METRIC_NAMESPACE,
+      },
+    );
+
+    // No metric namespace: a Preview build reports no publish→live figure.
+    this.previewProject = buildProject(
+      { project: "PreviewProject", logs: "PreviewLogs" },
+      {
+        projectName: PREVIEW_PROJECT_NAME,
+        description: "Builds the /lab Preview from Contentful drafts and deploys it to the noindex Preview site",
+        bucket: props.previewBucket,
+        distribution: props.previewDistribution,
+        contentEnv: {
+          CONTENTFUL_SPACE_ID: secretValue(props.contentfulPreview, PREVIEW_SECRET_KEYS.spaceId),
+          CONTENTFUL_PREVIEW_TOKEN: secretValue(props.contentfulPreview, PREVIEW_SECRET_KEYS.previewToken),
+          NEXT_PUBLIC_PREVIEW: { value: "1" },
+        },
+      },
     );
 
     this.webhook = new NodejsFunction(this, "PublishWebhook", {
-      description: "Contentful Publish Webhook: checks the shared secret and starts a Rebuild",
+      description: "Contentful Publish Webhook: checks the shared secret and starts a Rebuild or a Preview build",
       entry: fileURLToPath(new URL("../lambda/publish-webhook.ts", import.meta.url)),
       handler: "handler",
       runtime: Runtime.NODEJS_22_X,
@@ -124,6 +187,7 @@ export class RebuildStack extends Stack {
       timeout: Duration.seconds(10),
       environment: {
         PROJECT_NAME: this.project.projectName,
+        PREVIEW_PROJECT_NAME: this.previewProject.projectName,
         WEBHOOK_SECRET_ARN: props.webhookSecret.secretArn,
       },
       // The runtime ships the AWS SDK v3; NodejsFunction leaves @aws-sdk/* out by default.
@@ -138,7 +202,7 @@ export class RebuildStack extends Stack {
     this.webhook.addToRolePolicy(
       new PolicyStatement({
         actions: ["codebuild:StartBuild", "codebuild:ListBuildsForProject", "codebuild:BatchGetBuilds"],
-        resources: [this.project.projectArn],
+        resources: [this.project.projectArn, this.previewProject.projectArn],
       }),
     );
 
@@ -150,6 +214,7 @@ export class RebuildStack extends Stack {
       value: url.url,
     });
     new CfnOutput(this, "RebuildProjectName", { value: this.project.projectName });
+    new CfnOutput(this, "PreviewProjectName", { value: this.previewProject.projectName });
     if (sourceBucket) {
       new CfnOutput(this, "SourceArchiveUri", {
         description: "Upload the repo archive here before the first Rebuild (infra/README.md)",

@@ -29,7 +29,8 @@ export const START_WINDOW_MS = 10_000;
 const RECENT_BUILDS = 5;
 
 /**
- * Debounces publishes into Rebuilds with two checks:
+ * Debounces publishes into Rebuilds (or, on the Preview project, draft saves into Preview
+ * builds) with two checks, each scoped to `projectName`:
  *
  * 1. A recent build that is IN_PROGRESS but hasn't reached BUILD will fetch content after
  *    this publish, so the publish is coalesced into it and nothing starts.
@@ -61,7 +62,8 @@ export function codeBuildRebuildTrigger(client: CodeBuildClient, projectName: st
       const { build } = await client.send(
         new StartBuildCommand({
           projectName,
-          idempotencyToken: `publish-${window}`,
+          // Per project: the same token with another project would be a parameter mismatch.
+          idempotencyToken: `${projectName}-${window}`,
           environmentVariablesOverride: [
             { name: "PUBLISHED_AT", value: String((window * START_WINDOW_MS) / 1000), type: "PLAINTEXT" },
           ],

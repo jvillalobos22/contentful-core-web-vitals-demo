@@ -9,12 +9,27 @@ export const SECRET_HEADER = "x-lab-webhook-secret";
 /** Contentful's own header, e.g. `ContentManagement.Entry.publish`. */
 export const TOPIC_HEADER = "x-contentful-topic";
 
+/** Which build a topic asks for: a Rebuild of the live site, or a Preview build. */
+export type BuildTarget = "live" | "preview";
+
 /**
- * Topic actions that change what the live site shows. Unpublish counts: an unpublished
- * Page must disappear from the site, which only a Rebuild does. Saves, auto-saves,
- * creates and archives of drafts change nothing live.
+ * Topic actions and the build each starts; any other action starts nothing.
+ * - `live`: what the live site shows changed. Unpublish counts: an unpublished Page must
+ *   disappear from the site, which only a Rebuild does.
+ * - `preview`: a draft changed. The web app auto-saves while an editor types (`save` is
+ *   the API's equivalent), so these arrive in bursts that the trigger debounces into one
+ *   Preview build. Archive and delete apply only to unpublished entries, so they too
+ *   change only drafts. Publish and unpublish change no draft, so they leave the Preview.
  */
-const REBUILD_ACTIONS = new Set(["publish", "unpublish"]);
+const TARGET_BY_ACTION = new Map<string, BuildTarget>([
+  ["publish", "live"],
+  ["unpublish", "live"],
+  ["save", "preview"],
+  ["auto_save", "preview"],
+  ["archive", "preview"],
+  ["unarchive", "preview"],
+  ["delete", "preview"],
+]);
 
 export interface RebuildRequest {
   /** When the Publish Webhook received the publish; the build reports publish→live from it. */
@@ -40,7 +55,8 @@ export interface RebuildTrigger {
 export interface PublishWebhookDeps {
   /** The shared secret the Contentful webhook must send. */
   webhookSecret: () => Promise<string>;
-  trigger: RebuildTrigger;
+  /** One trigger per build: the Rebuild's project and the Preview's. */
+  triggers: Record<BuildTarget, RebuildTrigger>;
   now?: () => Date;
 }
 
@@ -53,7 +69,7 @@ interface WebhookResponse {
 
 type Handler = (event: LambdaFunctionURLEvent) => Promise<WebhookResponse>;
 
-export function createHandler({ webhookSecret, trigger, now = () => new Date() }: PublishWebhookDeps): Handler {
+export function createHandler({ webhookSecret, triggers, now = () => new Date() }: PublishWebhookDeps): Handler {
   return async (event) => {
     const receivedAt = now();
     const headers = event.headers ?? {};
@@ -64,13 +80,14 @@ export function createHandler({ webhookSecret, trigger, now = () => new Date() }
 
     const topic = headers[TOPIC_HEADER] ?? "";
     const action = topic.slice(topic.lastIndexOf(".") + 1);
-    if (!REBUILD_ACTIONS.has(action)) {
+    const target = TARGET_BY_ACTION.get(action);
+    if (!target) {
       return json(202, { ignored: true, topic });
     }
 
-    const outcome = await trigger.requestRebuild({ receivedAt, topic });
-    console.log(JSON.stringify({ topic, receivedAt: receivedAt.toISOString(), ...outcome }));
-    return json(202, outcome);
+    const outcome = await triggers[target].requestRebuild({ receivedAt, topic });
+    console.log(JSON.stringify({ topic, target, receivedAt: receivedAt.toISOString(), ...outcome }));
+    return json(202, { target, ...outcome });
   };
 }
 
@@ -110,8 +127,12 @@ function fromEnvironment(): Handler {
       return SecretString;
     }));
 
+  const codeBuild = new CodeBuildClient({});
   return createHandler({
     webhookSecret,
-    trigger: codeBuildRebuildTrigger(new CodeBuildClient({}), requiredEnv("PROJECT_NAME")),
+    triggers: {
+      live: codeBuildRebuildTrigger(codeBuild, requiredEnv("PROJECT_NAME")),
+      preview: codeBuildRebuildTrigger(codeBuild, requiredEnv("PREVIEW_PROJECT_NAME")),
+    },
   });
 }

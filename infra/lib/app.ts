@@ -55,7 +55,10 @@ export function defineStacks(app: App, { siteDir, env: processEnv = process.env 
     env,
     siteBucket: site.bucket,
     distribution: site.distribution,
+    previewBucket: site.previewBucket,
+    previewDistribution: site.previewDistribution,
     contentfulDelivery: secrets.contentfulDelivery,
+    contentfulPreview: secrets.contentfulPreview,
     webhookSecret: secrets.webhookSecret,
     source,
   });

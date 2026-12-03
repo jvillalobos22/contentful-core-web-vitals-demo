@@ -1,14 +1,17 @@
 /**
- * The Rebuild's buildspec (CodeBuild 0.2), inline in the template so the deployed project
- * and this file never drift and the tests can read it. Every command in a phase runs in
- * one bash shell, so variables carry from line to line; the first failing command fails
- * the build and skips the rest of the phase, so nothing deploys after a failed build.
+ * The buildspec (CodeBuild 0.2) of the Rebuild and the Preview build, inline in the
+ * template so the deployed projects and this file never drift and the tests can read it.
+ * Every command in a phase runs in one bash shell, so variables carry from line to line;
+ * the first failing command fails the build and skips the rest of the phase, so nothing
+ * deploys after a failed build.
  *
- * Environment, set by `RebuildStack` on the project:
- * - `CONTENTFUL_SPACE_ID`, `CONTENTFUL_DELIVERY_TOKEN`: from Secrets Manager at build start.
- * - `SITE_DIR`, `SITE_BUCKET`, `DISTRIBUTION_ID`, `METRIC_NAMESPACE`.
+ * Environment, set by `RebuildStack` on each project:
+ * - Rebuild: `CONTENTFUL_SPACE_ID`, `CONTENTFUL_DELIVERY_TOKEN` from the delivery secret.
+ *   Preview: `CONTENTFUL_SPACE_ID`, `CONTENTFUL_PREVIEW_TOKEN` from the preview secret,
+ *   and `NEXT_PUBLIC_PREVIEW=1`. Secrets are read at build start.
+ * - `SITE_DIR`, `SITE_BUCKET`, `DISTRIBUTION_ID`; `METRIC_NAMESPACE` on the Rebuild only.
  * - `PUBLISHED_AT`: epoch seconds, set per build by the Publish Webhook; absent on a
- *   build started by hand, which then reports no publish→live figure.
+ *   build started by hand. Without it or `METRIC_NAMESPACE`, no publish→live figure.
  */
 export const REBUILD_BUILDSPEC = {
   version: "0.2",
@@ -31,7 +34,7 @@ export const REBUILD_BUILDSPEC = {
         // "Live" means every edge serves the new HTML, so wait for the invalidation.
         'aws cloudfront wait invalidation-completed --distribution-id "$DISTRIBUTION_ID" --id "$INVALIDATION_ID"',
         [
-          'if [ -n "${PUBLISHED_AT:-}" ]; then',
+          'if [ -n "${PUBLISHED_AT:-}" ] && [ -n "${METRIC_NAMESPACE:-}" ]; then',
           "  PUBLISH_TO_LIVE_SECONDS=$(( $(date +%s) - PUBLISHED_AT ))",
           '  echo "PUBLISH_TO_LIVE_SECONDS=$PUBLISH_TO_LIVE_SECONDS"',
           '  aws cloudwatch put-metric-data --namespace "$METRIC_NAMESPACE" --metric-name PublishToLiveSeconds --unit Seconds --value "$PUBLISH_TO_LIVE_SECONDS"',

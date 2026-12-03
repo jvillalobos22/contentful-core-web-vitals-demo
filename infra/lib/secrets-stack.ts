@@ -4,13 +4,16 @@ import type { Construct } from "constructs";
 
 /** JSON keys of the delivery secret, read by the Rebuild (`RebuildStack`). */
 export const DELIVERY_SECRET_KEYS = { spaceId: "spaceId", deliveryToken: "deliveryToken" } as const;
+/** JSON keys of the preview secret, read by the Preview build (`RebuildStack`). */
+export const PREVIEW_SECRET_KEYS = { spaceId: "spaceId", previewToken: "previewToken" } as const;
 
 /**
  * The secrets the publish path needs, split by who reads them:
  *
  * - `contentfulDelivery`: JSON `{ "spaceId", "deliveryToken" }`, read by the Rebuild.
- * - `contentfulPreview`: the Content Preview API token as a plain string, read by the
- *   future Preview build only. Its own secret so the published-site build can't read drafts.
+ * - `contentfulPreview`: JSON `{ "spaceId", "previewToken" }`, read by the Preview build
+ *   only. Its own secret so the published-site build can't read drafts, and it carries the
+ *   space id too so the Preview build reads nothing else.
  * - `webhookSecret`: generated here; the Publish Webhook checks it and the owner pastes it
  *   into the Contentful webhook's header.
  *
@@ -37,7 +40,7 @@ export class SecretsStack extends Stack {
     });
 
     this.contentfulPreview = new Secret(this, "ContentfulPreviewSecret", {
-      description: "Contentful Content Preview API token (plain string), for the Preview build",
+      description: `Contentful space id and Content Preview API token, for the Preview build: JSON {"${PREVIEW_SECRET_KEYS.spaceId}","${PREVIEW_SECRET_KEYS.previewToken}"}`,
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
