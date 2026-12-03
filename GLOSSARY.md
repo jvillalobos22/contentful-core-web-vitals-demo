@@ -7,9 +7,10 @@
 - **Shared Block**: `featureItem`, `metric`, `cta`: small entries referenced by Sections.
 - **Content Source**: the interface the site reads content through at build time. Two implementations: **Contentful Source** (real API) and **Fixture Source** (local data with the same shape). _Avoid_: provider, adapter, repository.
 - **Locale**: `en` (default, routes `/lab/...`) or `es` (routes `/es/lab/...`). Missing Spanish text falls back to English.
-- **Publish Webhook**: the Contentful webhook → Lambda function URL that checks a shared secret and starts a Rebuild.
+- **Publish Webhook**: the Contentful webhook → Lambda function URL that checks a shared secret and, by topic, starts a Rebuild (publish, unpublish) or a Preview build (auto-save, save, archive, unarchive, delete).
 - **Rebuild**: the build that fetches published content, runs `next build`, syncs `web/dist` to S3 and invalidates CloudFront. Publishes close together collapse into one Rebuild.
-- **Preview**: a separate static build reading the Content Preview API, marked noindex.
+- **Preview**: the site as drafts make it: a separate static build reading the Content Preview API, on its own bucket and CloudFront distribution, marked noindex (robots meta on every page, `X-Robots-Tag` on every response). Shows a warning for an Unknown Section ([ADR 0005](docs/adr/0005-preview-is-a-static-build-started-by-draft-saves.md)).
+- **Preview build**: the build that makes the Preview: `npm run build` with `NEXT_PUBLIC_PREVIEW=1` and the preview token on the `LabDemoPreview` CodeBuild project, synced to the Preview bucket. Draft saves close together collapse into one Preview build, through the same `RebuildTrigger` code as Rebuilds.
 - **Variation**: a competing implementation of one fork, built on its own branch and measured with the shared harness (`scripts/measure.sh`).
 - **Migration**: a numbered contentful-migration script in `contentful/migrations/` (`NNNN-what-changes.ts`). The content model is the sum of them; an applied Migration is never edited. _Avoid_: schema change, model script.
 - **Recorded Model**: `contentful/model.json`, produced offline by running the Migrations against a stub of the migration builder. Generated types and fixture validation read it. _Avoid_: schema, export.
