@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   reactStrictMode: true,
   poweredByHeader: false,
+  experimental: {
+    // The whole stylesheet (4.4 KB gzip) as a <style> in each page instead of a render-blocking <link>.
+    inlineCss: true,
+  },
 };
 
 export default nextConfig;
