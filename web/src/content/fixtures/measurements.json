@@ -1,9 +1,9 @@
 {
-  "label": "smoke",
+  "label": "baseline",
   "measuredOn": "2026-12-02",
-  "lcpMs": 764.846,
+  "lcpMs": 763.405,
   "cls": 0,
-  "tbtMs": 68,
+  "tbtMs": 64,
   "firstLoadJsGzipBytes": 101929,
-  "buildSeconds": 18.4
+  "buildSeconds": 17.9
 }
