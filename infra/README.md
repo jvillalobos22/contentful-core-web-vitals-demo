@@ -1,0 +1,148 @@
+# infra
+
+AWS infrastructure for the /lab demo, as a CDK v2 (TypeScript) app. Why S3 + CloudFront on the distribution's own `cloudfront.net` name, and why a CodeBuild Rebuild: [ADR 0003](../docs/adr/0003-static-hosting-on-s3-cloudfront-default-domain.md). Layout and test style copy the workout tracker's `infra/`.
+
+Every stack id starts with `LabDemo`, so nothing here collides with the portfolio's or the workout tracker's stacks in the same account. All stacks deploy to `us-east-1`.
+
+## Stacks
+
+| Stack | What it holds | Deployed by |
+| --- | --- | --- |
+| `LabDemoSiteStack` | Private S3 bucket behind CloudFront (Origin Access Control, HTTPS only), no custom domain. A viewer-request CloudFront Function maps Page URLs to the static export's files ([Page paths](#page-paths)). Caching per [Caching](#caching). Security headers (nosniff, `X-Frame-Options: DENY`, strict-origin-when-cross-origin, HSTS one year). A missing object (403 under OAC, or 404) gets `/404.html` with status 404. A `BucketDeployment` uploads the local `web/dist` on deploy. A monthly cost budget ([Budget alert email](#budget-alert-email)). Outputs `SiteUrl`, `DistributionDomainName`, `DistributionId`, `BucketName`. | Hand |
+| `LabDemoSecretsStack` | Three Secrets Manager secrets, all `RETAIN`: `ContentfulDeliverySecret` (JSON `{"spaceId","deliveryToken"}`, read by the Rebuild), `ContentfulPreviewSecret` (the Preview API token, read by nothing yet; kept apart so the Rebuild can't read drafts), `WebhookSecret` (48 random alphanumerics, generated). Outputs each ARN. | Hand |
+| `LabDemoRebuildStack` | The publish path: the Publish Webhook (a Node 22 Lambda behind a public function URL) and the `LabDemoRebuild` CodeBuild project. Source is a zip of the repo in this stack's versioned `SourceBucket` (default), or GitHub. Both log groups keep 30 days. Outputs `WebhookUrl`, `RebuildProjectName`, `SourceArchiveUri`. See [Publish path](#publish-path). | Hand |
+| `LabDemoGithubOidcStack` | The `labdemo-github-deploy` role a later CI deploys with. It trusts only `main` of `jvillalobos22/contentful-page-builder-demo`, by GitHub's immutable OIDC subject, and may only assume the CDK bootstrap roles. It imports the account's existing GitHub OIDC provider (the workout tracker's `GithubOidcStack` owns it; an account has one per URL). The repo id is `0` until the repo exists on GitHub, so nothing can assume the role yet ([OIDC subject](#oidc-subject)). | Hand, once CI exists |
+
+`lib/app.test.ts` locks the stack names, and `lib/site-stack.test.ts` locks the distribution's logical id: a replaced distribution moves the site to a new `cloudfront.net` name.
+
+### Page paths
+
+Next's static export with `trailingSlash: false` writes `/lab` as `lab.html` and `/lab/how-it-works` as `lab/how-it-works.html`. S3 has no index or extension lookup behind OAC, so `lib/page-path-function.js` (a `cloudfront-js-2.0` function on the default behaviour's viewer request) rewrites the URI:
+
+- `/` → `/index.html`
+- `/lab` and `/lab/` → `/lab.html`
+- `/es/lab/work/foo` → `/es/lab/work/foo.html`
+- a path whose last segment has a `.` (`/_next/static/...`, `/lab.txt`, `/favicon.ico`) passes through unchanged.
+
+If the web workspace switches to `trailingSlash: true`, this function must map to `<path>/index.html` instead. `lib/page-path-function.test.ts` evaluates the file the way CloudFront does.
+
+### Caching
+
+CloudFront sets `Cache-Control`, so neither the deployment nor a Rebuild's `aws s3 sync` sets per-file headers:
+
+- `_next/static/*` (content-hashed): `public, max-age=31536000, immutable`, at the edge for a year.
+- Everything else (Pages, RSC `.txt` payloads, icons): `no-cache` in the browser, at the edge for at most 5 minutes. Each Rebuild invalidates `/*`, so the TTL only bounds staleness when something writes the bucket without invalidating.
+
+## Publish path
+
+1. An editor publishes (or unpublishes) an entry or asset in Contentful.
+2. The Contentful webhook POSTs to `WebhookUrl` with the header `x-lab-webhook-secret: <WebhookSecret>`.
+3. The Publish Webhook (`lambda/publish-webhook.ts`) answers `401` for a missing or wrong secret (compared in constant time), `202 {"ignored":true}` for any topic other than `*.publish` or `*.unpublish`, and otherwise asks its `RebuildTrigger` for a Rebuild and answers `202 {"status":"started"|"coalesced","buildId"}`.
+4. The CodeBuild trigger (`lambda/codebuild-rebuild-trigger.ts`) debounces:
+   - If one of the project's 5 newest builds is `IN_PROGRESS` and still before the `BUILD` phase (queued, provisioning, downloading source, `npm ci`), it hasn't fetched content yet, so the publish is **coalesced** into it and nothing starts.
+   - Otherwise it calls `StartBuild` with the idempotency token `publish-<10 s window>`. Concurrent invocations in the same window get the same build back from CodeBuild, so a burst that all missed the first check still starts one build.
+   - A build already in `BUILD` or later may have fetched content before this publish, so a second build starts beside it. The newer build finishes last.
+5. The Rebuild (buildspec inline in `lib/rebuild-buildspec.ts`) runs `npm ci`, `npm run build` with `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` from the delivery secret, syncs `web/dist/_next/static` (never deleted, so old tabs keep their chunks), then syncs the rest with `--delete` (an unpublished Page disappears), invalidates `/*`, waits for the invalidation, and prints and puts `PublishToLiveSeconds` in the `LabDemo/Rebuild` CloudWatch namespace.
+
+`PUBLISHED_AT` is the start of the 10 s window, not the exact receive time (a StartBuild token must carry identical parameters), and the invalidation waiter polls every 20 s, so the figure overstates by up to about 30 s. The Lambda logs the exact receive time next to the build id for a precise comparison.
+
+The webhook knows nothing about CodeBuild beyond `RebuildTrigger`. A GitHub Actions `repository_dispatch` or CodePipeline variant replaces `codebuild-rebuild-trigger.ts` and the `codebuild:*` grant, and keeps the handler and its tests.
+
+## Budget alert email
+
+The address is kept out of the repo. `lib/app.ts` reads it from, in order:
+
+1. the `BUDGET_ALERT_EMAIL` environment variable, or
+2. CDK context: `npx cdk synth -c budgetAlertEmail=you@example.com`.
+
+Synthesis fails with a clear error if neither is set. The budget is $10/month, alerting at 80% and 100% of actual spend and when the forecast passes 100%. It is **account-wide**: it counts the portfolio and the workout tracker too, so raise `monthlyBudgetUsd` in `lib/site-stack.ts` if the account already spends near $10. A cost-allocation-tag filter (every resource here is tagged `project=lab-demo`) would scope it to this demo, but a tag that isn't activated in Billing silently matches $0, so it is left out.
+
+## Deploy
+
+Needs admin credentials for the account (the `default` profile). Nothing here has been deployed yet.
+
+1. At the repo root, install and build the site (synth packages `web/dist`). Build with the real Contentful tokens if they exist, or the deploy uploads the Fixture Source's pages until the first Rebuild:
+
+   ```sh
+   npm install
+   npm run build
+   ```
+
+2. From `infra/`, bootstrap CDK in the account (skip if the workout tracker already did):
+
+   ```sh
+   npx cdk bootstrap aws://<account-id>/us-east-1
+   ```
+
+3. Deploy the secrets, site and rebuild stacks with the budget email:
+
+   ```sh
+   export BUDGET_ALERT_EMAIL=you@example.com
+   npx cdk deploy LabDemoSecretsStack LabDemoSiteStack LabDemoRebuildStack
+   ```
+
+4. Put the Contentful values (from Contentful: Settings → API keys) into the secrets. ARNs are the `LabDemoSecretsStack` outputs:
+
+   ```sh
+   aws secretsmanager put-secret-value --secret-id <ContentfulDeliverySecretArn> \
+     --secret-string '{"spaceId":"<space-id>","deliveryToken":"<delivery-token>"}'
+   aws secretsmanager put-secret-value --secret-id <ContentfulPreviewSecretArn> \
+     --secret-string '<preview-token>'
+   ```
+
+5. Upload the repo for the Rebuild (`SourceArchiveUri` output). Repeat after every code change: the Rebuild builds whatever zip was uploaded last.
+
+   ```sh
+   git archive --format=zip -o /tmp/source.zip HEAD
+   aws s3 cp /tmp/source.zip <SourceArchiveUri>
+   ```
+
+6. Start one Rebuild by hand to check it end to end (it reports no publish→live figure without `PUBLISHED_AT`):
+
+   ```sh
+   aws codebuild start-build --project-name LabDemoRebuild
+   ```
+
+7. Wire the Contentful webhook (Settings → Webhooks → Add webhook):
+   - URL: the `WebhookUrl` output, method `POST`.
+   - Triggers: Entry and Asset, `Publish` and `Unpublish`.
+   - Headers: add a secret header `x-lab-webhook-secret` with the value from
+     `aws secretsmanager get-secret-value --secret-id <WebhookSecretArn> --query SecretString --output text`.
+   - Content type: the default.
+
+8. Publish an entry, then read the result in the build log (`PUBLISH_TO_LIVE_SECONDS=`) or the `LabDemo/Rebuild` → `PublishToLiveSeconds` metric.
+
+### Redeploying LabDemoSiteStack
+
+`cdk deploy LabDemoSiteStack` uploads the local `web/dist` and invalidates the site, which overwrites the last Rebuild with whatever was built locally. Start a Rebuild afterwards (step 6) unless the local build used the real tokens.
+
+### Moving the source to GitHub
+
+Once the repo is on GitHub, connect CodeBuild to GitHub once in the console (CodeBuild → Settings → Source providers), set `source` in `lib/app.ts` to `{ kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. Step 5 goes away. The source bucket is retained; delete it by hand.
+
+## OIDC subject
+
+The deploy role matches GitHub's immutable subject format, `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`, like the workout tracker. Once the repo is on GitHub:
+
+```sh
+gh api repos/jvillalobos22/contentful-page-builder-demo --jq '.owner.id, .id'
+gh api repos/jvillalobos22/contentful-page-builder-demo/actions/oidc/customization/sub
+# expect "use_immutable_subject":true and a sub_claim_prefix with both @<id> parts
+```
+
+Put the repo id into `lib/app.ts`, then `npx cdk deploy LabDemoGithubOidcStack`. If the repo reports `use_immutable_subject: false`, GitHub issues the subject without the `@<id>` parts, and `githubBranchSubject` must change to match it.
+
+## Everyday commands
+
+From `infra/`, with the budget alert email supplied:
+
+- `npx cdk synth`: render the templates. Needs no AWS credentials. Without `web/dist`, pass `-c siteDir=<dir with an index.html>`.
+- `npx cdk diff`: compare against what is deployed (needs credentials).
+- `npm test`: CDK assertion tests, the page path function test and the Publish Webhook tests. Assertion tests build the real app from `lib/app.ts` with a stand-in for `web/dist` and no Lambda bundling.
+- `npm run typecheck`.
+
+`cdk.json` runs the app with `node --import tsx bin/infra.ts`, so every `cdk` command needs `npm install` first.
+
+## Cleanup
+
+`cdk destroy` leaves the site bucket, the source bucket and the three secrets (all `RETAIN`). Delete them by hand if the demo is retired.
