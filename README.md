@@ -1,31 +1,51 @@
 # Contentful page builder demo
 
-A CMS-driven page builder demo for juanvillalobos.me (see docs/plan.md).
+A small page builder for juanvillalobos.me/lab. Editors compose each Page in Contentful from seven typed Sections; Next.js reads them at build time through one Content Source, renders them with a Block Registry and exports static HTML in English and Spanish to S3 behind CloudFront. Publishing in Contentful starts a CodeBuild Rebuild, saving a draft starts a Preview build, and every page reports Field Vitals from real visits. Every /lab page is held to Core Web Vitals budgets in CI.
 
-Decision log: docs/decisions.md
+The plan is `docs/plan.md`; the words are in `GLOSSARY.md`; `/lab/how-it-works/` explains it for a reader who hasn't seen the code.
 
 ## Run it locally
 
-Needs Node 20 or newer. Without Contentful credentials the site builds from the Fixture Space in `web/src/content/fixtures/`.
+Needs Node 20 or newer (the Rebuild uses 22).
 
 ```sh
 npm ci
-npm run dev                # next dev on http://localhost:3000/lab
+npm run dev                # next dev on http://localhost:3000/lab/
 ```
 
-The checks, from the repo root:
+The site reads one of three content sources, picked by environment at build time:
 
-```sh
-npm run typecheck
-npm test                   # Vitest: pure functions and the Content Source contract
-npm run build              # static export into web/dist
-npm run serve -w web       # serve web/dist on http://127.0.0.1:4310/lab/
-flock /tmp/contentful-demo-heavy.lock npm run e2e   # Playwright against web/dist (build first)
-npm run measure -- <label> # clean build + Lighthouse CI + first-load JS -> measurements/<label>.json
-```
+- **The Fixture Space (default).** With no `CONTENTFUL_SPACE_ID`, builds read `web/src/content/fixtures/space.ts`: the same entries the seed script pushes to a real space.
+- **A real space.** Set `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` (or `CONTENTFUL_PREVIEW_TOKEN` with `NEXT_PUBLIC_PREVIEW=1` for drafts). Creating and seeding the space is steps 1-6 of `docs/deploy.md`.
+- **The mock Delivery API.** `web/test/mock-cda.ts` serves the Fixture Space in the REST shapes contentful.js parses, on a free port, and points the build at it:
 
-Routes: `/lab/` (landing Page), `/lab/how-it-works/`, `/lab/work/<slug>/` (Case Studies), and the same under `/es/lab/`. Set `NEXT_PUBLIC_PREVIEW=1` at build time to see a warning where a Section has no block.
+  ```sh
+  bash web/test/build-on-mock.sh /tmp/mock-stats.json 0 npm run build   # 0 ms latency; stats include the request count
+  ```
 
-Lighthouse uses `/usr/bin/google-chrome`; set `CHROME_PATH` to use another Chrome. The how-it-works numbers come from `web/src/content/fixtures/measurements.json`; refresh them with `npm run measure:to-fixture -- <label>` and rebuild.
+To see the static export the way S3 serves it: `npm run build`, then `npm run serve -w web` and open `http://127.0.0.1:4310/lab/`. Set `NEXT_PUBLIC_PREVIEW=1` at build time to see the Preview (noindex, and a warning where a Section has no block).
+
+Routes: `/lab/` (landing Page), `/lab/how-it-works/`, `/lab/work/<slug>/` (Case Studies), and the same under `/es/lab/`.
+
+## The gate
+
+`npm run check` (`scripts/check.sh`) runs everything a change must pass, in order: `npm ci`, typecheck, unit tests (Vitest in every workspace, plus the seed dry run against the Recorded Model), a Preview build and a live build with their robots checks, the first-load JS budget per route, `cdk synth`, and Playwright e2e against `web/dist`.
+
+Lighthouse stays out of `npm run check` because this machine is short on memory. Run it with `npm run measure -- <label>`: a clean build, Lighthouse CI (mobile, 3 runs per URL, median), first-load JS and code size into `measurements/<label>.{json,md}`. It fails when a page breaks a budget: LCP 2.5 s, CLS 0.1, TBT 200 ms, or the per-route JS budget in `scripts/measure/js-budget.mjs`. `npm run measure:to-fixture -- <label>` copies the headline numbers onto how-it-works. Lighthouse uses `/usr/bin/google-chrome`; set `CHROME_PATH` for another Chrome.
+
+On this machine, run Playwright and Lighthouse one at a time: `flock /tmp/contentful-demo-heavy.lock npm run e2e` (`measure` takes the lock itself).
+
+CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on every pull request and push to `main`, and fails on any budget. The repo isn't on GitHub yet, so it hasn't run there; the workflow passes `actionlint`.
+
+## Where decisions live
+
+- `docs/decisions.md`: the dated log. Every Variation compared and every pick, with its evidence and the branch that lost.
+- `docs/adr/`: one record per architectural decision (static export and the Content Source boundary, content model as code, hosting, URLs, Preview, Field Vitals, Rebuild path, content fetch, Block Registry).
+- `measurements/`: every Measurement and the comparisons built on them.
+- `AGENTS.md` and `CODING_STANDARDS.md`: the rules a change is checked against.
+
+## Deploy status
+
+Not deployed. The build machine has no AWS credentials and no Contentful space exists. Infra is proven by `cdk synth` and assertion tests, and content by the seed dry run and builds against the mock. `docs/deploy.md` has the ordered steps for the owner, from creating the space to measuring publish to live, including teardown and the questions still open.
 
 To regenerate the fixture images from the portfolio repo: `npm run fixtures:images -w web -- /path/to/juanton-dev-portfolio`.
