@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import type { Locale, Seo } from "@/content/types";
 import { ogImageUrl } from "./image-loader";
+import { isPreview } from "./preview";
+
+/** Search engines skip the page and its links: every Preview page, and a Page whose SEO says noIndex. */
+export const NOINDEX = { index: false, follow: false } as const;
 
 const OG_LOCALE = { en: "en_US", es: "es_MX" } as const satisfies Record<Locale, string>;
 
@@ -13,7 +17,7 @@ export function routeMetadata(seo: Seo, locale: Locale, paths: Record<Locale, st
       canonical: paths[locale],
       languages: { en: paths.en, es: paths.es, "x-default": paths.en },
     },
-    robots: seo.noIndex ? { index: false, follow: false } : { index: true, follow: true },
+    robots: seo.noIndex || isPreview() ? NOINDEX : { index: true, follow: true },
     openGraph: {
       type: "website",
       title: seo.metaTitle,

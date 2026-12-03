@@ -56,7 +56,7 @@ Nothing has been signed up for yet. In order:
    - `CONTENTFUL_DELIVERY_TOKEN` (Content Delivery API, published content) for the site build and Rebuild.
    - `CONTENTFUL_PREVIEW_TOKEN` (Content Preview API, drafts) for the Preview build.
 
-   With `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` set, `web/` reads the Contentful Source instead of the Fixture Source.
+   With `CONTENTFUL_SPACE_ID` set, `web/` reads the Contentful Source instead of the Fixture Source, with `CONTENTFUL_DELIVERY_TOKEN`, or with `CONTENTFUL_PREVIEW_TOKEN` when `NEXT_PUBLIC_PREVIEW=1`.
 
 8. Optional check: `npm run codegen:space`, then compare `generated/space/` with `generated/types.ts`.
 

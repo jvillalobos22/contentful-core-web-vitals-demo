@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Seo } from "@/content/types";
 import { routeMetadata } from "./metadata";
 import { alternates, caseStudyPath, localizeHref, pagePath } from "./paths";
@@ -32,5 +32,14 @@ describe("routeMetadata", () => {
   it("respects noIndex", () => {
     expect(routeMetadata({ ...seo, noIndex: true }, "en", paths).robots).toEqual({ index: false, follow: false });
     expect(routeMetadata(seo, "en", paths).robots).toEqual({ index: true, follow: true });
+  });
+
+  it("marks every page noindex in a Preview build", () => {
+    vi.stubEnv("NEXT_PUBLIC_PREVIEW", "1");
+    try {
+      expect(routeMetadata(seo, "en", paths).robots).toEqual({ index: false, follow: false });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

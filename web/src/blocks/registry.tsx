@@ -3,6 +3,7 @@
 // the mapped type makes a missing row a type error.
 import type { ReactNode } from "react";
 import type { KnownSection, Locale, Section, SectionType } from "@/content/types";
+import { isPreview } from "@/lib/preview";
 import { strings } from "@/lib/strings";
 import { CaseStudyListBlock, CtaBlock, FeatureGridBlock, HeroBlock, MediaBlock, MetricsBlock, RichTextBlock } from "./sections";
 
@@ -22,8 +23,6 @@ export const BLOCK_REGISTRY: { [T in SectionType]: (props: BlockProps<T>) => Rea
   sectionMetrics: MetricsBlock,
   sectionCta: CtaBlock,
 };
-
-const isPreview = () => process.env.NEXT_PUBLIC_PREVIEW === "1";
 
 export function SectionBlock({ section, locale, isFirst }: { section: Section; locale: Locale; isFirst: boolean }) {
   if (section.type === "unknown") {

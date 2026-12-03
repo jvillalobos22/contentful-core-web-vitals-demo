@@ -2,10 +2,13 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { fontVariables } from "@/app/fonts";
 import type { Locale } from "@/content/types";
+import { NOINDEX } from "@/lib/metadata";
 import { SITE_URL } from "@/lib/paths";
+import { isPreview } from "@/lib/preview";
 import "@/app/globals.css";
 
-export const rootMetadata: Metadata = { metadataBase: new URL(SITE_URL) };
+// Pages set their own robots (routeMetadata); this covers the rest of a Preview, such as 404.html.
+export const rootMetadata: Metadata = { metadataBase: new URL(SITE_URL), ...(isPreview() && { robots: NOINDEX }) };
 export const rootViewport: Viewport = {
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#fafaf8" },

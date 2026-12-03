@@ -29,6 +29,6 @@ Layout follows simple-iphone-workout-tracker (npm workspaces, `infra/` CDK app w
 - Contentful scripts run from the root: `npm run codegen`, `cf:migrate`, `cf:seed`, `cf:seed:check` (the seed dry run of the Fixture Space, part of `npm test`).
 - This machine is memory-tight: run Lighthouse and Playwright only as `flock /tmp/contentful-demo-heavy.lock <command>`, one at a time. Delete `/tmp/cdk.out*` your synths create.
 - `npm run e2e` and `npm run measure` read `web/dist`: build first (measure does its own clean build).
-- No Contentful space exists yet: builds use the Fixture Source unless `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` are set.
+- No Contentful space exists yet: builds use the Fixture Source unless `CONTENTFUL_SPACE_ID` is set (then `CONTENTFUL_DELIVERY_TOKEN`, or `CONTENTFUL_PREVIEW_TOKEN` with `NEXT_PUBLIC_PREVIEW=1`, is required).
 - No AWS credentials on the build machine: infra is proven by `cdk synth` and assertion tests; deploy steps live in `docs/deploy.md`.
 - Commits end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
