@@ -18,14 +18,15 @@ Layout follows simple-iphone-workout-tracker (npm workspaces, `infra/` CDK app w
 
 ## Definition of done
 
-- `npm run typecheck`, `npm test`, `npm run build` pass at the root; `npm run e2e` passes for UI changes.
+- `npm run typecheck`, `npm test`, `npm run build` pass at the root; `npm run e2e` passes for UI changes. `npm run check` (`scripts/check.sh`) runs the whole gate in order: `npm ci`, typecheck, test, build, `cdk synth`, locked e2e.
 - Vitest for pure functions and CDK assertions; UI behaviour is proven by Playwright e2e against the built `web/dist` (ADR-style rule from simple-iphone-workout-tracker ADR 0007).
 - Every /lab page stays inside the Lighthouse budgets in `web/lighthouserc.cjs` (LCP ≤ 2.5 s, CLS ≤ 0.1, TBT ≤ 200 ms, mobile, median of 3).
 - A Content Source change passes `web/src/content/contract.testkit.ts`. A Variation is measured with `npm run measure -- <label>` and its `measurements/<label>.json` is committed.
 
 ## Gotchas
 
-- npm workspaces, not pnpm. Root scripts use `--workspaces --if-present`, so a workspace without a script is skipped.
+- npm workspaces, not pnpm, with one root `package-lock.json`; never add a lockfile inside a workspace. Root `typecheck` and `test` use `--workspaces --if-present`, so a workspace without a script is skipped. Root `build` builds `web` only: it is what the Rebuild buildspec runs (`infra/lib/rebuild-buildspec.test.ts` checks this).
+- Contentful scripts run from the root: `npm run codegen`, `cf:migrate`, `cf:seed`, `cf:seed:check` (the seed dry run of the Fixture Space, part of `npm test`).
 - This machine is memory-tight: run Lighthouse and Playwright only as `flock /tmp/contentful-demo-heavy.lock <command>`, one at a time. Delete `/tmp/cdk.out*` your synths create.
 - `npm run e2e` and `npm run measure` read `web/dist`: build first (measure does its own clean build).
 - No Contentful space exists yet: builds use the Fixture Source unless `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` are set.
