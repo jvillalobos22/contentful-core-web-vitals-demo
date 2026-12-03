@@ -50,13 +50,12 @@ export function runContentSourceContract(name: string, makeSource: () => Content
       }
     });
 
-    it("keeps the landing Page's Sections in CMS order, an unknown type included", async () => {
+    it("keeps the landing Page's Sections in CMS order", async () => {
       const page = await source.getPage(LANDING_SLUG, "en");
       expect(page!.sections.map((s) => (s.type === "unknown" ? `unknown:${s.contentType}` : s.type))).toEqual([
         "sectionHero",
         "sectionFeatureGrid",
         "sectionCaseStudyList",
-        "unknown:sectionTestimonial",
         "sectionRichText",
         "sectionCta",
       ]);

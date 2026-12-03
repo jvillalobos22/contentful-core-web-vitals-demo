@@ -17,7 +17,7 @@ async function expectSectionsInOrder(page: Page, names: string[]) {
   for (const [index, name] of names.entries()) await expect(regions.nth(index)).toHaveAccessibleName(name);
 }
 
-test("the landing Page renders its Sections in CMS order and skips the unknown one", async ({ page }) => {
+test("the landing Page renders its Sections in CMS order", async ({ page }) => {
   await page.goto("/lab/");
   await expect(page.getByRole("heading", { level: 1, name: "Pages built from blocks, not templates" })).toBeVisible();
   await expectSectionsInOrder(page, [
@@ -27,7 +27,6 @@ test("the landing Page renders its Sections in CMS order and skips the unknown o
     "Why a page builder",
     "Get in touch",
   ]);
-  await expect(page.getByText("Testimonial blocks are not built yet.")).toHaveCount(0);
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
 });
 

@@ -46,11 +46,11 @@ Nothing has been signed up for yet. In order:
 6. **Seed the content** (the fixtures the Fixture Source reads):
 
    ```sh
-   npm run seed -- ../web/src/content/fixtures --dry-run
-   npm run seed -- ../web/src/content/fixtures
+   npm run cf:seed:check   # at the repo root; also part of the root npm test
+   npm run cf:seed
    ```
 
-   Local asset files are read relative to `--assets-dir` (default: the fixture directory); `https://` and `//` URLs are fetched by Contentful.
+   Both read the Fixture Space, `web/src/content/fixtures/space.ts` (`seed` takes a `.ts` module as well as JSON), with `--assets-dir ../web/public`. A local asset url like `/fixtures/juan-headshot` resolves to that file or, failing that, the widest `juan-headshot-<width>.avif` beside it; the dry run fails when neither exists. `https://` and `//` URLs are fetched by Contentful.
 
 7. **Delivery and preview tokens (CDA + CPA)** for builds: Settings > API keys > Add API key. One key gives both. Give them to the build only:
    - `CONTENTFUL_DELIVERY_TOKEN` (Content Delivery API, published content) for the site build and Rebuild.

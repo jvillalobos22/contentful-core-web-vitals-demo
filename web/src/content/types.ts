@@ -33,7 +33,8 @@ export interface Cta {
   style: (typeof CTA_STYLES)[number];
 }
 
-export const FEATURE_ICONS = ["blocks", "bolt", "globe", "shield", "image", "code"] as const;
+// The `in` list of featureItem.icon in contentful/model.json; model-agreement.test.ts keeps them equal.
+export const FEATURE_ICONS = ["blocks", "code", "gauge", "globe", "image", "layout", "refresh", "zap"] as const;
 export type FeatureIcon = (typeof FEATURE_ICONS)[number];
 export interface FeatureItem {
   id: string;

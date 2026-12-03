@@ -1,4 +1,6 @@
-// Seeds a Contentful environment from fixture JSON (a file, or a directory of .json files).
+// Seeds a Contentful environment from fixtures: a .json file, a directory of .json files, or a
+// TypeScript module whose exports are fixture documents (the Fixture Space,
+// web/src/content/fixtures/space.ts, which `npm run cf:seed:check` at the root validates).
 //
 //   npm run seed -- <path> --dry-run          validate against model.json, no network
 //   npm run seed -- <path> [--assets-dir dir]  create or update, then publish
@@ -8,9 +10,10 @@
 // space holds and only the difference is written.
 import { readdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { createClient, type PlainClientAPI } from "contentful-management";
-import { parseFixtures, validateFixtures, type FixtureAsset, type FixtureEntry, type Fixtures } from "../src/fixtures.js";
+import { parseFixtures, validateFixtures, type AssetFile, type FixtureAsset, type FixtureEntry, type Fixtures } from "../src/fixtures.js";
 import { DEFAULT_LOCALE, type Model } from "../src/model.js";
 
 const { values: flags, positionals } = parseArgs({
@@ -25,15 +28,39 @@ if (!fixturePath) {
 }
 
 async function readDocuments(target: string): Promise<unknown[]> {
+  if (/\.m?ts$/.test(target)) return Object.values(await import(pathToFileURL(path.resolve(target)).href));
   const files = (await stat(target)).isDirectory()
     ? (await readdir(target)).filter((f) => f.endsWith(".json")).sort().map((f) => path.join(target, f))
     : [target];
   return Promise.all(files.map(async (f) => JSON.parse(await readFile(f, "utf8")) as unknown));
 }
 
+const isRemote = (url: string) => /^(https?:)?\/\//.test(url);
+
+// A local asset file under the assets dir: the url itself, or else the widest pre-generated
+// `<url>-<width><ext>` beside it, which is how web/public/fixtures holds the Fixture Space's images.
+async function localFile(dir: string, file: AssetFile): Promise<string | undefined> {
+  const exact = path.join(dir, file.url);
+  if (await stat(exact).then((s) => s.isFile(), () => false)) return exact;
+  const prefix = `${path.basename(exact)}-`;
+  const ext = path.extname(file.fileName ?? "") || ".avif";
+  const widest = (await readdir(path.dirname(exact)).catch(() => []))
+    .filter((name) => name.startsWith(prefix) && name.endsWith(ext) && /^\d+$/.test(name.slice(prefix.length, -ext.length)))
+    .sort((a, b) => Number(b.slice(prefix.length, -ext.length)) - Number(a.slice(prefix.length, -ext.length)))[0];
+  return widest && path.join(path.dirname(exact), widest);
+}
+
 const model = JSON.parse(await readFile(new URL("../model.json", import.meta.url), "utf8")) as Model;
 const { fixtures, problems: parseProblems } = parseFixtures(...(await readDocuments(fixturePath)));
-const problems = [...parseProblems, ...validateFixtures(model, fixtures)];
+const assetsDir = flags["assets-dir"] ?? ((await stat(fixturePath)).isDirectory() ? fixturePath : path.dirname(fixturePath));
+const fileProblems = await Promise.all(
+  fixtures.assets.flatMap((asset) =>
+    Object.entries(asset.fields.file).map(async ([locale, file]) =>
+      isRemote(file.url) || (await localFile(assetsDir, file)) ? [] : [{ where: `asset ${asset.sys.id}.file [${locale}]`, message: `no file for ${file.url} under ${assetsDir}` }],
+    ),
+  ),
+);
+const problems = [...parseProblems, ...validateFixtures(model, fixtures), ...fileProblems.flat()];
 
 if (problems.length > 0) {
   for (const p of problems) console.error(`  ${p.where}: ${p.message}`);
@@ -56,8 +83,6 @@ const client = createClient(
   { accessToken: env("CONTENTFUL_MANAGEMENT_TOKEN") },
   { type: "plain", defaults: { spaceId: env("CONTENTFUL_SPACE_ID"), environmentId: env("CONTENTFUL_ENVIRONMENT", "master") } },
 );
-const assetsDir = flags["assets-dir"] ?? ((await stat(fixturePath)).isDirectory() ? fixturePath : path.dirname(fixturePath));
-
 await seed(client, fixtures, assetsDir);
 
 function isNotFound(error: unknown): boolean {
@@ -97,7 +122,7 @@ async function fileForCma(cma: PlainClientAPI, file: NonNullable<FixtureAsset["f
   const url = file.url.startsWith("//") ? `https:${file.url}` : file.url;
   const fileName = file.fileName ?? path.basename(new URL(url, "file:///").pathname);
   if (/^https?:\/\//.test(url)) return { fileName, contentType: file.contentType, upload: url };
-  const bytes = await readFile(path.join(dir, url));
+  const bytes = await readFile((await localFile(dir, file))!); // the dry-run step checked it exists
   const upload = (await cma.upload.create({}, { file: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) })) as {
     sys: { id: string };
   };

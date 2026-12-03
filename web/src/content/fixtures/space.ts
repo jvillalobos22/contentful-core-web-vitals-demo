@@ -113,7 +113,7 @@ const featureItems: CdaEntry[] = [
       "Pages are static HTML on a CDN. Sections render on the server at build time, so a page ships no JavaScript of its own.",
       "Las páginas son HTML estático en una CDN. Las secciones se generan en el servidor al compilar, así que una página no envía JavaScript propio.",
     ),
-    icon: shared("bolt"),
+    icon: shared("zap"),
   }),
   entry("feature-two-locales", "featureItem", {
     title: t("English and Spanish", "Inglés y español"),
@@ -127,7 +127,7 @@ const featureItems: CdaEntry[] = [
     title: t("Safe to extend", "Seguro de ampliar"),
     // Spanish body intentionally missing: the Spanish page shows this English text.
     body: t("An unknown block type renders nothing in production and a warning in preview, so a new block in the CMS never breaks a live page."),
-    icon: shared("shield"),
+    icon: shared("code"),
   }),
 ];
 
@@ -373,10 +373,6 @@ const landingSections: CdaEntry[] = [
     caseStudies: shared([]),
     limit: shared(2),
   }),
-  // A content type this build has no block for: renders nothing, or a warning in Preview.
-  entry("landing-testimonial", "sectionTestimonial", {
-    quote: t("Testimonial blocks are not built yet.", "Los bloques de testimonio aún no existen."),
-  }),
   entry("landing-story", "sectionRichText", {
     body: t(
       rt.doc(
@@ -468,7 +464,7 @@ const seos: CdaEntry[] = [
     metaTitle: t("Page builder lab | Juan Villalobos", "Laboratorio de páginas | Juan Villalobos"),
     metaDescription: t(
       "A Contentful page builder rendered by Next.js as static HTML: typed sections, a block registry, English and Spanish, held to Core Web Vitals budgets.",
-      "Un constructor de páginas en Contentful que Next.js publica como HTML estático: secciones tipadas, un registro de bloques, inglés y español, dentro de los límites de Core Web Vitals.",
+      "Un constructor de páginas en Contentful que Next.js publica como HTML estático: secciones tipadas, registro de bloques, dos idiomas y metas de Core Web Vitals.",
     ),
     ogImage: shared(assetLink("asset-juan-headshot")),
     noIndex: shared(false),
