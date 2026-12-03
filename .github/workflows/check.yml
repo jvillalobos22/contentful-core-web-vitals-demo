@@ -1,0 +1,150 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The gate of scripts/check.sh, split into parallel jobs and gathered by `check`, plus the
+# Lighthouse budgets, which the local gate leaves out for memory (they run locally only in
+# `npm run measure`). Require `check` alone in branch protection: every other job is one of
+# its `needs`.
+#
+# `build` exports the live site once and hands web/dist to `e2e` and `lighthouse`, so both
+# test the same files the budget check measured. No job has Contentful or AWS credentials:
+# builds read the Fixture Source, and cdk synth renders the account as ${AWS::AccountId}.
+#
+# Every job pins ubuntu-24.04, as the workout tracker does after `latest` moved under it.
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    name: typecheck and unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      # Vitest in every workspace, then the Fixture Space seed dry run against the Recorded Model.
+      - run: npm test
+
+  build:
+    name: build, first-load JS budget and cdk synth
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The Preview first: every page must say noindex. Then the live export over it.
+      - name: Preview build
+        run: npm run build && node web/test/check-robots.mjs preview
+        env:
+          NEXT_PUBLIC_PREVIEW: "1"
+      - name: Live build
+        run: npm run build && node web/test/check-robots.mjs live
+      # Fails when a route's first-load JS (gzip) is over its budget in scripts/measure/js-budget.mjs.
+      - name: First-load JS budget
+        run: npm run js-budget
+      # Runs bin/infra.ts the way a deploy does, Lambda bundling included. The address is a
+      # placeholder; nothing deploys.
+      - name: cdk synth
+        working-directory: infra
+        run: npx cdk synth -c budgetAlertEmail=synth-check@example.com --quiet
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 3
+          if-no-files-found: error
+
+  e2e:
+    name: e2e (Playwright)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+      # Both Playwright projects (Pixel 7, Desktop Chrome) are Chromium.
+      - name: Install Chromium
+        working-directory: web
+        run: npx playwright install --with-deps chromium
+      - run: npm run e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-traces
+          path: web/test-results
+          retention-days: 7
+
+  lighthouse:
+    name: Lighthouse budgets (mobile, median of 3)
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: web-dist
+          path: web/dist
+      # web/lighthouserc.cjs: every /lab and /es/lab URL, 3 runs each on Lighthouse's mobile
+      # preset, against web/dist served by LHCI. Chrome is the runner's /usr/bin/google-chrome.
+      - name: Collect
+        working-directory: web
+        run: npx --no-install lhci collect --config=./lighthouserc.cjs
+      # Fails the job when a median breaks a budget: LCP 2500 ms, CLS 0.1, TBT 200 ms.
+      - name: Assert budgets
+        working-directory: web
+        run: npx --no-install lhci assert --config=./lighthouserc.cjs
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: lighthouse-reports
+          path: web/.lighthouseci
+          include-hidden-files: true
+          retention-days: 14
+
+  check:
+    name: check
+    if: ${{ always() }}
+    needs: [unit, build, e2e, lighthouse]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = success ] || { echo "::error::a required job did not succeed ($result)"; exit 1; }
+          done

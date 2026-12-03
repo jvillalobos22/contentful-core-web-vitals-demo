@@ -4,7 +4,8 @@
 # Writes measurements/<label>.json (machine-readable) and measurements/<label>.md (table).
 # Steps: clean `web` build (wall clock); Lighthouse CI (3 mobile runs per URL, under the heavy-work
 # lock); then first-load JS per route from web/dist, LOC of web/src and runtime dependency count.
-# Exits non-zero when a build fails or a Lighthouse budget is broken, after writing the report.
+# Exits non-zero when a build fails, a Lighthouse budget is broken or a route's first-load JS is
+# over its budget (scripts/measure/js-budget.mjs), after writing the report.
 set -euo pipefail
 
 LABEL="${1:?usage: npm run measure -- <label>}"
@@ -41,9 +42,13 @@ assert_status=0
 
 echo "==> [3/3] First-load JS, code size, report"
 node "$ROOT/scripts/measure/report.mjs" "$LABEL" "$build_ms" "$assert_status"
+js_status=0
+node "$ROOT/scripts/measure/js-budget.mjs" || js_status=$?
 
 if [[ "$assert_status" -ne 0 ]]; then
   cat "$WORK/lhci-assert.log" >&2
   echo "Lighthouse budgets failed" >&2
+fi
+if [[ "$assert_status" -ne 0 || "$js_status" -ne 0 ]]; then
   exit 1
 fi

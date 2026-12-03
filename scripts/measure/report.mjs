@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import os from "node:os";
 import { join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { gzipSync } from "node:zlib";
+import { firstLoadJs } from "./first-load-js.mjs";
 
 const [label, buildMsArg, assertStatusArg] = process.argv.slice(2);
 const ROOT = resolve(fileURLToPath(import.meta.url), "../../..");
@@ -25,29 +25,7 @@ const median = (values) => {
   const mid = Math.floor(sorted.length / 2);
   return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 };
-const gzipBytes = (buffer) => gzipSync(buffer, { level: 9 }).length;
 const git = (...args) => execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
-
-// ---- First-load JS per route ------------------------------------------------------------
-// Every .js file a page fetches before it is interactive: <script src> tags (except nomodule
-// polyfills, which modern browsers skip) plus client chunks named in the inline RSC payload.
-function firstLoadJs(route) {
-  const html = readFileSync(join(DIST, route, "index.html"), "utf8");
-  const files = new Set();
-  const noModule = new Set();
-  for (const [tag, src] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+\.js)"[^>]*>/g)) (/\bnoModule\b/i.test(tag) ? noModule : files).add(src);
-  for (const [, chunk] of html.matchAll(/(?:\/_next\/)?(static\/chunks\/[\w\-/.()[\]%]+?\.js)/g)) files.add(`/_next/${chunk}`);
-  noModule.forEach((src) => files.delete(src));
-  const inline = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join("");
-  const sizes = [...files].map((src) => ({ src, gzipBytes: gzipBytes(readFileSync(join(DIST, decodeURIComponent(src)))) }));
-  return {
-    route,
-    files: sizes.length,
-    gzipBytes: sizes.reduce((sum, f) => sum + f.gzipBytes, 0),
-    inlineScriptGzipBytes: gzipBytes(Buffer.from(inline)),
-    htmlGzipBytes: gzipBytes(Buffer.from(html)),
-  };
-}
 
 // ---- Lighthouse medians per URL -------------------------------------------------------------
 function lighthouse() {
@@ -110,7 +88,7 @@ function code() {
   };
 }
 
-const jsRoutes = ROUTES.map(firstLoadJs);
+const jsRoutes = ROUTES.map((route) => firstLoadJs(DIST, route));
 const report = {
   label,
   measuredAt: new Date().toISOString(),

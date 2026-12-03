@@ -19,6 +19,7 @@
     "cf:seed:check": "npm --workspace contentful run seed -- ../web/src/content/fixtures/space.ts --assets-dir ../web/public --dry-run",
     "measure": "bash scripts/measure.sh",
     "measure:to-fixture": "node scripts/measure/to-fixture.mjs",
+    "js-budget": "node scripts/measure/js-budget.mjs",
     "check": "bash scripts/check.sh"
   },
   "devDependencies": {
