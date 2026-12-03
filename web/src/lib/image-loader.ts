@@ -1,9 +1,8 @@
-// next/image custom loader (images.loaderFile). Static export has no image optimizer, so:
+// Image URLs for Picture's srcset and social cards. Static export has no image optimizer, so:
 // - Contentful assets go through Contentful's Images API at the requested width, as AVIF.
 // - Fixture assets (`/fixtures/<name>`) pick the nearest pre-generated width at or above the request.
 // AVIF over WebP: 23-51% fewer bytes on the fixture images (measured, AVIF q50 vs WebP q72), and every
 // current browser decodes it. A loader returns one URL per width, so there is no per-browser fallback.
-import type { ImageLoaderProps } from "next/image";
 import { FIXTURE_WIDTHS } from "./image-widths";
 
 const CONTENTFUL_IMAGES = "images.ctfassets.net";
@@ -23,8 +22,8 @@ function imageUrl(src: string, width: number, format: "avif" | "webp", quality =
   return url.toString();
 }
 
-export default function imageLoader({ src, width, quality }: ImageLoaderProps): string {
-  return imageUrl(src, width, "avif", quality);
+export function avifUrl(src: string, width: number): string {
+  return imageUrl(src, width, "avif");
 }
 
 /** Social cards: WebP, since link-preview crawlers do not reliably read AVIF. */

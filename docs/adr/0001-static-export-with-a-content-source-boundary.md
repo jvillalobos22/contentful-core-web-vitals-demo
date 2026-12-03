@@ -4,14 +4,14 @@
 
 The contract is executable: `web/src/content/contract.testkit.ts` is a Vitest suite any source runs (every Page in both Locales, typed Sections in CMS order, Spanish falling back to English, latest-N Case Studies when none are picked, resolved embeds). The fixtures in `web/src/content/fixtures/space.ts` are stored as Delivery API entries (`locale=*` shape), so the contentful seed script can push them to a real space and a Contentful Source must then pass the same suite.
 
-Rendering is server-only: a Block Registry maps each Section content type to a server component, unknown types render nothing (a warning when `NEXT_PUBLIC_PREVIEW=1`), and images go through `getImageProps` with a custom loader, so a page loads only the Next.js runtime. One root layout per Locale (route groups `(en)` and `(es)`) puts the right `lang` on `<html>` in the static HTML.
+Rendering is server-only: a Block Registry maps each Section content type to a server component, unknown types render nothing (a warning when `NEXT_PUBLIC_PREVIEW=1`), and images are plain `<img>` tags with a srcset built from our own image URLs (`Picture`), so a page loads only the Next.js runtime. (Amended 2026-12-02: this first used `next/image`'s `getImageProps`; importing `next/image` put its client `Image` component, 5.2 KB gzip, on any Page with a client component. See `docs/decisions.md`.) One root layout per Locale (route groups `(en)` and `(es)`) puts the right `lang` on `<html>` in the static HTML.
 
 ## Considered options
 
 - *Server rendering on AWS (Amplify Hosting or OpenNext on Lambda).* Gives Draft Mode and on-demand revalidation, but adds a runtime, cost and cold starts to a site whose content changes only when an editor publishes. The plan's publish path (webhook, Rebuild) covers updates without it.
 - *Generated types from the content model as the domain types.* The plan keeps codegen so a renamed field fails the build, but generated types mirror one API's shape (GraphQL and REST differ in how links, locales and rich text embeds come back). Hand-written domain types are the seam both variations map into; codegen types stay inside each source.
 - *Render straight from Contentful responses in components.* The least code, but every block would depend on one API's shape, and the Fixture Source would have to fake that API.
-- *`next/image` component with `unoptimized: true`, as the portfolio does.* No srcset at the rendered width, and the component is a client component. `getImageProps` keeps the loader and srcset with no client JavaScript.
+- *`next/image` component with `unoptimized: true`, as the portfolio does.* No srcset at the rendered width, and the component is a client component. A srcset built in `Picture` keeps the rendered-width images with no client JavaScript.
 
 ## Consequences
 

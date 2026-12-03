@@ -1,6 +1,7 @@
-import { getImageProps } from "next/image";
 import { preload } from "react-dom";
 import type { Asset } from "@/content/types";
+import { avifUrl } from "@/lib/image-loader";
+import { FIXTURE_WIDTHS } from "@/lib/image-widths";
 
 interface PictureProps {
   asset: Asset;
@@ -14,22 +15,29 @@ interface PictureProps {
 }
 
 /**
- * next/image's srcset and custom loader without its client component: getImageProps runs on the
- * server and returns plain <img> props, so an image costs no JavaScript. Width and height always
- * come from the Asset, which reserves the space before the bytes arrive.
+ * A plain <img> with an AVIF srcset at every pre-generated width. It does not import next/image:
+ * that module also exports the client `Image` component, and a page with any client component
+ * then ships it (5.2 KB gzip, never rendered). Width and height always come from the Asset, which
+ * reserves the space before the bytes arrive.
  */
 export function Picture({ asset, alt, sizes, priority = false, className }: PictureProps) {
-  const { props } = getImageProps({
-    src: asset.url,
-    width: asset.width,
-    height: asset.height,
-    alt: alt ?? asset.description,
-    sizes,
-    priority,
-    className,
-  });
+  const srcSet = FIXTURE_WIDTHS.map((width) => `${avifUrl(asset.url, width)} ${width}w`).join(", ");
+  const src = avifUrl(asset.url, FIXTURE_WIDTHS[FIXTURE_WIDTHS.length - 1]!);
   if (priority) {
-    preload(props.src, { as: "image", imageSrcSet: props.srcSet, imageSizes: props.sizes, fetchPriority: "high" });
+    preload(src, { as: "image", imageSrcSet: srcSet, imageSizes: sizes, fetchPriority: "high" });
   }
-  return <img {...props} fetchPriority={priority ? "high" : undefined} />;
+  return (
+    <img
+      src={src}
+      srcSet={srcSet}
+      sizes={sizes}
+      width={asset.width}
+      height={asset.height}
+      alt={alt ?? asset.description}
+      loading={priority ? undefined : "lazy"}
+      decoding="async"
+      fetchPriority={priority ? "high" : undefined}
+      className={className}
+    />
+  );
 }

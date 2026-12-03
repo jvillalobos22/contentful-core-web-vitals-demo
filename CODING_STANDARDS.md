@@ -32,7 +32,7 @@ Rules to check a diff against. Each names its source; the source holds the full 
 ## Rendering and performance
 
 - **Sections are server components.** `"use client"` needs a block that is interactive and a Measurement showing the first-load JS it adds. Why: the budget is near-zero JS beyond the Next.js runtime.
-- **Images go through `Picture`, never a bare `<img>` or the `next/image` component.** Width and height come from the Asset; only the first Section's image gets `priority`. Why: `next/image`'s component is client JavaScript, and a missing size is layout shift.
+- **Images go through `Picture`, never a bare `<img>`; nothing imports `next/image`.** Width and height come from the Asset; only the first Section's image gets `priority`. Why: `next/image` exports a client component, and importing the module (even only `getImageProps`) ships it, 5.2 KB gzip, on every Page with a client component (`measurements/perf-before-after.md`); a missing size is layout shift.
 - **Route files under `web/src/app/` stay thin**: they call `landingRoute`, `pageRoute` or `caseStudyRoute` from `web/src/render/routes.tsx` with a Locale. Why: en and es routes must stay identical.
 - **Every Section type has a row in `BLOCK_REGISTRY`.** The mapped type makes a missing row a type error; do not cast around it.
 - **Plain `<a>` for links, not `next/link`.** Why: static pages need no client router or prefetching, and both cost JavaScript.
