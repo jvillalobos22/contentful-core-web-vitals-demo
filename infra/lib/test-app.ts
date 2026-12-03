@@ -1,9 +1,9 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { App } from "aws-cdk-lib";
 import { Template } from "aws-cdk-lib/assertions";
 import { defineStacks } from "./app.js";
+import { testTmpDir } from "./test-tmp.js";
 
 export const TEST_BUDGET_EMAIL = "owner@example.com";
 
@@ -13,9 +13,10 @@ export const TEST_BUDGET_EMAIL = "owner@example.com";
  * Lambda bundling (`cdk synth` still bundles).
  */
 export function testApp() {
-  const siteDir = mkdtempSync(join(tmpdir(), "lab-infra-test-"));
+  const siteDir = testTmpDir("site-");
   writeFileSync(join(siteDir, "index.html"), "<!doctype html>");
   const app = new App({
+    outdir: testTmpDir("cdk.out-"),
     context: {
       budgetAlertEmail: TEST_BUDGET_EMAIL,
       "aws:cdk:bundling-stacks": [],

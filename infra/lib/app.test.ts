@@ -2,6 +2,7 @@ import { App } from "aws-cdk-lib";
 import { describe, expect, it } from "vitest";
 import { defineStacks } from "./app.js";
 import { testApp } from "./test-app.js";
+import { testTmpDir } from "./test-tmp.js";
 
 /**
  * The CloudFormation stack names the deployed app uses. A stack id is its stack name, so
@@ -47,6 +48,6 @@ describe("the deployed app", () => {
   });
 
   it("refuses to synth without a budget alert email", () => {
-    expect(() => defineStacks(new App(), { siteDir: "/nonexistent", env: {} })).toThrow(/BUDGET_ALERT_EMAIL/);
+    expect(() => defineStacks(new App({ outdir: testTmpDir("cdk.out-") }), { siteDir: "/nonexistent", env: {} })).toThrow(/BUDGET_ALERT_EMAIL/);
   });
 });
