@@ -1,6 +1,6 @@
 # infra
 
-AWS infrastructure for the /lab demo, as a CDK v2 (TypeScript) app. Why S3 + CloudFront on the distribution's own `cloudfront.net` name, and why a CodeBuild Rebuild: [ADR 0003](../docs/adr/0003-static-hosting-on-s3-cloudfront-default-domain.md). Layout and test style copy the workout tracker's `infra/`.
+AWS infrastructure for the /lab demo, as a CDK v2 (TypeScript) app. Why S3 + CloudFront on the distribution's own `cloudfront.net` name: [ADR 0003](../docs/adr/0003-static-hosting-on-s3-cloudfront-default-domain.md). This branch runs the Rebuild as a CodePipeline; how it compares with the CodeBuild variant: [measurements/rebuild-codepipeline.md](../measurements/rebuild-codepipeline.md). Layout and test style copy the workout tracker's `infra/`.
 
 Every stack id starts with `LabDemo`, so nothing here collides with the portfolio's or the workout tracker's stacks in the same account. All stacks deploy to `us-east-1`.
 
@@ -10,7 +10,7 @@ Every stack id starts with `LabDemo`, so nothing here collides with the portfoli
 | --- | --- | --- |
 | `LabDemoSiteStack` | Private S3 bucket behind CloudFront (Origin Access Control, HTTPS only), no custom domain. A viewer-request CloudFront Function maps Page URLs to the static export's files ([Page paths](#page-paths)). Caching per [Caching](#caching). Security headers (nosniff, `X-Frame-Options: DENY`, strict-origin-when-cross-origin, HSTS one year). A missing object (403 under OAC, or 404) gets `/404.html` with status 404. A `BucketDeployment` uploads the local `web/dist` on deploy. A monthly cost budget ([Budget alert email](#budget-alert-email)). Outputs `SiteUrl`, `DistributionDomainName`, `DistributionId`, `BucketName`. | Hand |
 | `LabDemoSecretsStack` | Three Secrets Manager secrets, all `RETAIN`: `ContentfulDeliverySecret` (JSON `{"spaceId","deliveryToken"}`, read by the Rebuild), `ContentfulPreviewSecret` (the Preview API token, read by nothing yet; kept apart so the Rebuild can't read drafts), `WebhookSecret` (48 random alphanumerics, generated). Outputs each ARN. | Hand |
-| `LabDemoRebuildStack` | The publish path: the Publish Webhook (a Node 22 Lambda behind a public function URL) and the `LabDemoRebuild` CodeBuild project. Source is a zip of the repo in this stack's versioned `SourceBucket` (default), or GitHub. Both log groups keep 30 days. Outputs `WebhookUrl`, `RebuildProjectName`, `SourceArchiveUri`. See [Publish path](#publish-path). | Hand |
+| `LabDemoRebuildStack` | The publish path: the Publish Webhook (a Node 22 Lambda behind a public function URL) and the `LabDemoRebuild` V2 CodePipeline (Source → Build → Deploy, two CodeBuild projects). Source is a zip of the repo in this stack's versioned `SourceBucket` (default; an upload runs the pipeline), or GitHub through a CodeStar connection (a push runs it). Both log groups keep 30 days. Outputs `WebhookUrl`, `RebuildPipelineName`, `SourceArchiveUri`. See [Publish path](#publish-path). | Hand |
 | `LabDemoGithubOidcStack` | The `labdemo-github-deploy` role a later CI deploys with. It trusts only `main` of `jvillalobos22/contentful-page-builder-demo`, by GitHub's immutable OIDC subject, and may only assume the CDK bootstrap roles. It imports the account's existing GitHub OIDC provider (the workout tracker's `GithubOidcStack` owns it; an account has one per URL). The repo id is `0` until the repo exists on GitHub, so nothing can assume the role yet ([OIDC subject](#oidc-subject)). | Hand, once CI exists |
 
 `lib/app.test.ts` locks the stack names, and `lib/site-stack.test.ts` locks the distribution's logical id: a replaced distribution moves the site to a new `cloudfront.net` name.
@@ -37,16 +37,18 @@ CloudFront sets `Cache-Control`, so neither the deployment nor a Rebuild's `aws 
 
 1. An editor publishes (or unpublishes) an entry or asset in Contentful.
 2. The Contentful webhook POSTs to `WebhookUrl` with the header `x-lab-webhook-secret: <WebhookSecret>`.
-3. The Publish Webhook (`lambda/publish-webhook.ts`) answers `401` for a missing or wrong secret (compared in constant time), `202 {"ignored":true}` for any topic other than `*.publish` or `*.unpublish`, and otherwise asks its `RebuildTrigger` for a Rebuild and answers `202 {"status":"started"|"coalesced","buildId"}`.
-4. The CodeBuild trigger (`lambda/codebuild-rebuild-trigger.ts`) debounces:
-   - If one of the project's 5 newest builds is `IN_PROGRESS` and still before the `BUILD` phase (queued, provisioning, downloading source, `npm ci`), it hasn't fetched content yet, so the publish is **coalesced** into it and nothing starts.
-   - Otherwise it calls `StartBuild` with the idempotency token `publish-<10 s window>`. Concurrent invocations in the same window get the same build back from CodeBuild, so a burst that all missed the first check still starts one build.
-   - A build already in `BUILD` or later may have fetched content before this publish, so a second build starts beside it. The newer build finishes last.
-5. The Rebuild (buildspec inline in `lib/rebuild-buildspec.ts`) runs `npm ci`, `npm run build` with `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` from the delivery secret, syncs `web/dist/_next/static` (never deleted, so old tabs keep their chunks), then syncs the rest with `--delete` (an unpublished Page disappears), invalidates `/*`, waits for the invalidation, and prints and puts `PublishToLiveSeconds` in the `LabDemo/Rebuild` CloudWatch namespace.
+3. The Publish Webhook (`lambda/publish-webhook.ts`) answers `401` for a missing or wrong secret (compared in constant time), `202 {"ignored":true}` for any topic other than `*.publish` or `*.unpublish`, and otherwise asks its `RebuildTrigger` for a Rebuild and answers `202 {"status":"started","buildId":"<pipeline execution id>"}`.
+4. The pipeline trigger (`lambda/pipeline-rebuild-trigger.ts`) calls `StartPipelineExecution` on `LabDemoRebuild` once per publish, with the pipeline variable `PUBLISHED_AT` set to the receive time in epoch seconds.
+5. The pipeline runs in **SUPERSEDED** mode. CodePipeline supersedes an execution only between stages, never mid-stage: an execution waiting to enter Build or Deploy is replaced by any newer one. A burst of publishes runs at most two Builds (the one already running and the newest waiting one), and the newest content deploys last. QUEUED would run one full Build per publish, in order, so the last publish of a burst of N would wait about N Builds.
+6. **Source** takes the latest `source.zip` (or the branch head on GitHub). **Build** (`BUILD_BUILDSPEC` in `lib/rebuild-buildspec.ts`) runs `npm ci` and `npm run build` with `CONTENTFUL_SPACE_ID` and `CONTENTFUL_DELIVERY_TOKEN` from the delivery secret, and hands `web/dist` on as an artifact. **Deploy** (`DEPLOY_BUILDSPEC`) syncs `_next/static` (never deleted, so old tabs keep their chunks), then the rest with `--delete` (an unpublished Page disappears), invalidates `/*`, waits for the invalidation, and prints and puts `PublishToLiveSeconds` in the `LabDemo/Rebuild` CloudWatch namespace unless `PUBLISHED_AT` is `0`.
 
-`PUBLISHED_AT` is the start of the 10 s window, not the exact receive time (a StartBuild token must carry identical parameters), and the invalidation waiter polls every 20 s, so the figure overstates by up to about 30 s. The Lambda logs the exact receive time next to the build id for a precise comparison.
+The same pipeline deploys code. Uploading `source.zip` sends an S3 EventBridge event, and the `SourceUploadRule` starts an execution with `PUBLISHED_AT` left at `0`. With a GitHub source, a push to the branch starts it instead.
 
-The webhook knows nothing about CodeBuild beyond `RebuildTrigger`. A GitHub Actions `repository_dispatch` or CodePipeline variant replaces `codebuild-rebuild-trigger.ts` and the `codebuild:*` grant, and keeps the handler and its tests.
+Only Build can read the Contentful token, and it writes nothing but pipeline artifacts. Only Deploy can write the site bucket and invalidate the distribution, and it holds no secret.
+
+The invalidation waiter polls every 20 s, so the publish→live figure overstates by up to 20 s. The Lambda logs the exact receive time next to the execution id.
+
+The webhook knows nothing about CodePipeline beyond `RebuildTrigger`.
 
 ## Budget alert email
 
@@ -90,17 +92,17 @@ Needs admin credentials for the account (the `default` profile). Nothing here ha
      --secret-string '<preview-token>'
    ```
 
-5. Upload the repo for the Rebuild (`SourceArchiveUri` output). Repeat after every code change: the Rebuild builds whatever zip was uploaded last.
+5. Upload the repo (`SourceArchiveUri` output). The upload itself runs the pipeline, so this is also how code changes deploy: repeat it after every change. The first execution, started when the stack is created, fails at Source because no zip exists yet; that is expected.
 
    ```sh
    git archive --format=zip -o /tmp/source.zip HEAD
    aws s3 cp /tmp/source.zip <SourceArchiveUri>
    ```
 
-6. Start one Rebuild by hand to check it end to end (it reports no publish→live figure without `PUBLISHED_AT`):
+6. Watch that execution end to end (it reports no publish→live figure, since `PUBLISHED_AT` is `0`). To start one by hand:
 
    ```sh
-   aws codebuild start-build --project-name LabDemoRebuild
+   aws codepipeline start-pipeline-execution --name LabDemoRebuild
    ```
 
 7. Wire the Contentful webhook (Settings → Webhooks → Add webhook):
@@ -110,7 +112,7 @@ Needs admin credentials for the account (the `default` profile). Nothing here ha
      `aws secretsmanager get-secret-value --secret-id <WebhookSecretArn> --query SecretString --output text`.
    - Content type: the default.
 
-8. Publish an entry, then read the result in the build log (`PUBLISH_TO_LIVE_SECONDS=`) or the `LabDemo/Rebuild` → `PublishToLiveSeconds` metric.
+8. Publish an entry, then read the result in the Deploy action's log (`PUBLISH_TO_LIVE_SECONDS=`) or the `LabDemo/Rebuild` → `PublishToLiveSeconds` metric.
 
 ### Redeploying LabDemoSiteStack
 
@@ -118,7 +120,7 @@ Needs admin credentials for the account (the `default` profile). Nothing here ha
 
 ### Moving the source to GitHub
 
-Once the repo is on GitHub, connect CodeBuild to GitHub once in the console (CodeBuild → Settings → Source providers), set `source` in `lib/app.ts` to `{ kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. Step 5 goes away. The source bucket is retained; delete it by hand.
+Once the repo is on GitHub, create a GitHub connection once in the console (Developer Tools → Settings → Connections) and approve it, set `source` in `lib/app.ts` to `{ kind: "github", connectionArn: "<connection ARN>", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. Step 5 goes away: a push to `main` runs the pipeline. The source bucket is retained; delete it by hand.
 
 ## OIDC subject
 
@@ -145,4 +147,4 @@ From `infra/`, with the budget alert email supplied:
 
 ## Cleanup
 
-`cdk destroy` leaves the site bucket, the source bucket and the three secrets (all `RETAIN`). Delete them by hand if the demo is retired.
+`cdk destroy` leaves the site bucket, the source bucket, the pipeline's artifact bucket and the three secrets (all `RETAIN`). Delete them by hand if the demo is retired.
