@@ -276,7 +276,7 @@ describe("SiteStack outputs", () => {
     template.hasOutput("DistributionId", { Value: { Ref: DISTRIBUTION_LOGICAL_ID } });
     template.hasOutput("BucketName", { Value: { Ref: LIVE.bucket } });
     template.hasOutput("SiteUrl", {
-      Value: { "Fn::Join": ["", ["https://", { "Fn::GetAtt": [DISTRIBUTION_LOGICAL_ID, "DomainName"] }, "/lab"]] },
+      Value: { "Fn::Join": ["", ["https://", { "Fn::GetAtt": [DISTRIBUTION_LOGICAL_ID, "DomainName"] }, "/lab/"]] },
     });
   });
 });

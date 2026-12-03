@@ -253,13 +253,13 @@ export class SiteStack extends Stack {
 
     new CfnOutput(this, "SiteUrl", {
       description: "The demo's landing Page on the distribution's cloudfront.net name",
-      value: `https://${this.distribution.distributionDomainName}/lab`,
+      value: `https://${this.distribution.distributionDomainName}/lab/`,
     });
     new CfnOutput(this, "DistributionDomainName", { value: this.distribution.distributionDomainName });
     new CfnOutput(this, "DistributionId", { value: this.distribution.distributionId });
     new CfnOutput(this, "BucketName", { value: this.bucket.bucketName });
     new CfnOutput(this, "PreviewUrl", {
-      description: "The Preview's landing Page; paste its origin into Contentful's content preview URLs (infra/README.md)",
+      description: "The Preview's landing Page; paste its origin into Contentful's content preview URLs (docs/deploy.md, step 16)",
       value: `https://${this.previewDistribution.distributionDomainName}/lab/`,
     });
     new CfnOutput(this, "PreviewDistributionId", { value: this.previewDistribution.distributionId });

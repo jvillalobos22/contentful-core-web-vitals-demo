@@ -90,7 +90,7 @@ The Preview is a second static build of the site from Contentful drafts, on its 
 2. The same Contentful webhook POSTs to `WebhookUrl` with the same secret header.
 3. The Publish Webhook asks the Preview `RebuildTrigger` for a build and answers `202 {"target":"preview","status":"started"|"coalesced","buildId"}`. The trigger debounces exactly like the Rebuild's, on the `LabDemoPreview` project only: a burst of auto-saves becomes one build, and a save never folds into a waiting Rebuild.
 4. The Preview build runs the Rebuild's buildspec with `NEXT_PUBLIC_PREVIEW=1`, and `CONTENTFUL_SPACE_ID` and `CONTENTFUL_PREVIEW_TOKEN` from the preview secret. The Contentful Source reads `preview.contentful.com`. Every page gets a noindex robots meta, and an Unknown Section shows a warning. The build syncs to the Preview bucket, invalidates the Preview distribution and waits for it. It reports no `PublishToLiveSeconds`: the buildspec skips the metric without `METRIC_NAMESPACE`.
-5. The editor clicks **Open preview** in the entry's sidebar ([step 8 of Deploy](#deploy)). The page shows the draft once the build is done, about 2–4 minutes after the last save (estimated, like the Rebuild's). Pages are `no-cache` in the browser, so a reload after the build shows it.
+5. The editor clicks **Open preview** in the entry's sidebar ([docs/deploy.md](../docs/deploy.md), step 16). The page shows the draft once the build is done, about 2–4 minutes after the last save (estimated, like the Rebuild's). Pages are `no-cache` in the browser, so a reload after the build shows it.
 
 IAM keeps the two builds apart, and `lib/rebuild-stack.test.ts` checks it: `LabDemoRebuild` reads only the delivery secret, and writes and invalidates only the live site. `LabDemoPreview` reads only the preview secret, and writes and invalidates only the Preview. Neither role names the other's secret, bucket or distribution.
 
@@ -105,73 +105,15 @@ Synthesis fails with a clear error if neither is set. The budget is $10/month, a
 
 ## Deploy
 
-Needs admin credentials for the account (the `default` profile). Nothing here has been deployed yet.
-
-1. At the repo root, install and build the site (synth packages `web/dist`). Build with the real Contentful tokens if they exist, or the deploy uploads the Fixture Source's pages until the first Rebuild:
-
-   ```sh
-   npm install
-   npm run build
-   ```
-
-2. From `infra/`, bootstrap CDK in the account (skip if the workout tracker already did):
-
-   ```sh
-   npx cdk bootstrap aws://<account-id>/us-east-1
-   ```
-
-3. Deploy the secrets, site and rebuild stacks with the budget email:
-
-   ```sh
-   export BUDGET_ALERT_EMAIL=you@example.com
-   npx cdk deploy LabDemoSecretsStack LabDemoSiteStack LabDemoRebuildStack
-   ```
-
-4. Put the Contentful values (from Contentful: Settings → API keys) into the secrets. ARNs are the `LabDemoSecretsStack` outputs:
-
-   ```sh
-   aws secretsmanager put-secret-value --secret-id <ContentfulDeliverySecretArn> \
-     --secret-string '{"spaceId":"<space-id>","deliveryToken":"<delivery-token>"}'
-   aws secretsmanager put-secret-value --secret-id <ContentfulPreviewSecretArn> \
-     --secret-string '{"spaceId":"<space-id>","previewToken":"<preview-token>"}'
-   ```
-
-5. Upload the repo for the Rebuild (`SourceArchiveUri` output). Repeat after every code change: the Rebuild builds whatever zip was uploaded last.
-
-   ```sh
-   git archive --format=zip -o /tmp/source.zip HEAD
-   aws s3 cp /tmp/source.zip <SourceArchiveUri>
-   ```
-
-6. Start one Rebuild and one Preview build by hand to check them end to end (neither reports a publish→live figure without `PUBLISHED_AT`). Until the first Preview build, the Preview distribution answers 404:
-
-   ```sh
-   aws codebuild start-build --project-name LabDemoRebuild
-   aws codebuild start-build --project-name LabDemoPreview
-   ```
-
-7. Wire the Contentful webhook (Settings → Webhooks → Add webhook):
-   - URL: the `WebhookUrl` output, method `POST`.
-   - Triggers: Entry and Asset, `Publish`, `Unpublish`, `Auto save`, `Save`, `Archive`, `Unarchive` and `Delete`. The first two start a Rebuild; the rest start a Preview build.
-   - Headers: add a secret header `x-lab-webhook-secret` with the value from
-     `aws secretsmanager get-secret-value --secret-id <WebhookSecretArn> --query SecretString --output text`.
-   - Content type: the default.
-
-8. Add the Preview to Contentful (Settings → Content preview → Add content preview), with the `PreviewUrl` output's origin as `<preview>`:
-   - Page: `https://<preview>/lab/{entry.fields.slug}/`, and a second platform for Spanish with `https://<preview>/es/lab/{entry.fields.slug}/`.
-   - Case Study: `https://<preview>/lab/work/{entry.fields.slug}/` (and `/es/lab/work/...` for Spanish).
-
-   The landing Page (slug `lab`) is the exception: its link opens `/lab/lab/`, a 404. Open `PreviewUrl` for it instead.
-
-9. Publish an entry, then read the result in the build log (`PUBLISH_TO_LIVE_SECONDS=`) or the `LabDemo/Rebuild` → `PublishToLiveSeconds` metric. Edit a draft, wait for the `LabDemoPreview` build, and click **Open preview**.
+The ordered go-live steps, from creating the Contentful space to wiring its webhook and measuring publish to live, are in [docs/deploy.md](../docs/deploy.md). They need admin credentials for the account. Nothing has been deployed yet.
 
 ### Redeploying LabDemoSiteStack
 
-`cdk deploy LabDemoSiteStack` uploads the local `web/dist` and invalidates the site, which overwrites the last Rebuild with whatever was built locally. Start a Rebuild afterwards (step 6) unless the local build used the real tokens. It never writes the Preview bucket.
+`cdk deploy LabDemoSiteStack` uploads the local `web/dist` and invalidates the site, which overwrites the last Rebuild with whatever was built locally. Start a Rebuild afterwards (docs/deploy.md, step 13) unless the local build used the real tokens. It never writes the Preview bucket.
 
 ### Moving the source to GitHub
 
-Once the repo is on GitHub, connect CodeBuild to GitHub once in the console (CodeBuild → Settings → Source providers), set `source` in `lib/app.ts` to `{ kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. Step 5 goes away. The source bucket is retained; delete it by hand.
+Once the repo is on GitHub, connect CodeBuild to GitHub once in the console (CodeBuild → Settings → Source providers), set `source` in `lib/app.ts` to `{ kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. The source upload (docs/deploy.md, step 12) goes away. The source bucket is retained; delete it by hand.
 
 ## OIDC subject
 

@@ -4,7 +4,7 @@ import { GetSecretValueCommand, SecretsManagerClient } from "@aws-sdk/client-sec
 import type { LambdaFunctionURLEvent } from "aws-lambda";
 import { codeBuildRebuildTrigger } from "./codebuild-rebuild-trigger.js";
 
-/** The header the Contentful webhook sends the shared secret in (infra/README.md). */
+/** The header the Contentful webhook sends the shared secret in (docs/deploy.md, step 15). */
 export const SECRET_HEADER = "x-lab-webhook-secret";
 /** Contentful's own header, e.g. `ContentManagement.Entry.publish`. */
 export const TOPIC_HEADER = "x-contentful-topic";

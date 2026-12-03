@@ -18,7 +18,7 @@ export const PREVIEW_SECRET_KEYS = { spaceId: "spaceId", previewToken: "previewT
  *   into the Contentful webhook's header.
  *
  * The Contentful secrets start as random placeholders and the owner overwrites them with
- * `put-secret-value` (infra/README.md). CloudFormation never regenerates them while their
+ * `put-secret-value` (docs/deploy.md, step 11). CloudFormation never regenerates them while their
  * definition is unchanged, so a redeploy keeps the owner's values.
  *
  * Every secret is RETAIN: deleting it would lose the owner's tokens (re-issued only by

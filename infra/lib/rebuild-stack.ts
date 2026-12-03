@@ -23,7 +23,7 @@ import { DELIVERY_SECRET_KEYS, PREVIEW_SECRET_KEYS } from "./secrets-stack.js";
 /** The CodeBuild projects' names, fixed so `aws codebuild start-build --project-name` is copy-pasteable. */
 export const REBUILD_PROJECT_NAME = "LabDemoRebuild";
 export const PREVIEW_PROJECT_NAME = "LabDemoPreview";
-/** Where the owner uploads the repo archive when the source is S3 (infra/README.md). */
+/** Where the owner uploads the repo archive when the source is S3 (docs/deploy.md, step 12). */
 export const SOURCE_ARCHIVE_KEY = "source.zip";
 /** CloudWatch namespace of the `PublishToLiveSeconds` metric each Rebuild reports. */
 export const METRIC_NAMESPACE = "LabDemo/Rebuild";
@@ -210,14 +210,14 @@ export class RebuildStack extends Stack {
     const url = this.webhook.addFunctionUrl({ authType: FunctionUrlAuthType.NONE });
 
     new CfnOutput(this, "WebhookUrl", {
-      description: "Paste into the Contentful webhook's URL (infra/README.md)",
+      description: "Paste into the Contentful webhook's URL (docs/deploy.md, step 15)",
       value: url.url,
     });
     new CfnOutput(this, "RebuildProjectName", { value: this.project.projectName });
     new CfnOutput(this, "PreviewProjectName", { value: this.previewProject.projectName });
     if (sourceBucket) {
       new CfnOutput(this, "SourceArchiveUri", {
-        description: "Upload the repo archive here before the first Rebuild (infra/README.md)",
+        description: "Upload the repo archive here before the first Rebuild (docs/deploy.md, step 12)",
         value: `s3://${sourceBucket.bucketName}/${SOURCE_ARCHIVE_KEY}`,
       });
     }
