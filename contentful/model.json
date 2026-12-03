@@ -1,0 +1,1287 @@
+{
+  "contentTypes": [
+    {
+      "sys": {
+        "id": "cta",
+        "type": "ContentType"
+      },
+      "name": "CTA",
+      "description": "A labelled link. Sections and heroes point to one; reuse it across Pages.",
+      "displayField": "label",
+      "fields": [
+        {
+          "id": "label",
+          "name": "Label",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "max": 60
+              }
+            }
+          ]
+        },
+        {
+          "id": "url",
+          "name": "URL",
+          "type": "Symbol",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "regexp": {
+                "pattern": "^(/([^/\\s][^\\s]*)?|https://[^\\s]+)$"
+              },
+              "message": "Use a site path starting with / (like /lab/work/foo) or a full https:// URL."
+            }
+          ]
+        },
+        {
+          "id": "style",
+          "name": "Style",
+          "type": "Symbol",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "in": [
+                "primary",
+                "secondary",
+                "link"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "metric",
+        "type": "ContentType"
+      },
+      "name": "Metric",
+      "description": "One measured number with its label, such as LCP 1.4 s.",
+      "displayField": "label",
+      "fields": [
+        {
+          "id": "label",
+          "name": "Label",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "value",
+          "name": "Value",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "context",
+          "name": "Context",
+          "type": "Symbol",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "featureItem",
+        "type": "ContentType"
+      },
+      "name": "Feature item",
+      "description": "One tile of a feature grid: an icon, a title and a short body.",
+      "displayField": "title",
+      "fields": [
+        {
+          "id": "title",
+          "name": "Title",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "body",
+          "name": "Body",
+          "type": "Text",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "max": 280
+              }
+            }
+          ]
+        },
+        {
+          "id": "icon",
+          "name": "Icon",
+          "type": "Symbol",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "in": [
+                "blocks",
+                "code",
+                "gauge",
+                "globe",
+                "image",
+                "layout",
+                "refresh",
+                "zap"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "seo",
+        "type": "ContentType"
+      },
+      "name": "SEO",
+      "description": "Title, description and share image for one Page.",
+      "displayField": "metaTitle",
+      "fields": [
+        {
+          "id": "metaTitle",
+          "name": "Meta title",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "max": 70
+              }
+            }
+          ]
+        },
+        {
+          "id": "metaDescription",
+          "name": "Meta description",
+          "type": "Text",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "max": 160
+              }
+            }
+          ]
+        },
+        {
+          "id": "ogImage",
+          "name": "Share image",
+          "type": "Link",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkMimetypeGroup": [
+                "image"
+              ]
+            }
+          ],
+          "linkType": "Asset"
+        },
+        {
+          "id": "noIndex",
+          "name": "Hide from search engines",
+          "type": "Boolean",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "caseStudy",
+        "type": "ContentType"
+      },
+      "name": "Case Study",
+      "description": "A piece of work with its own page at /lab/work/<slug>.",
+      "displayField": "title",
+      "fields": [
+        {
+          "id": "title",
+          "name": "Title",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "slug",
+          "name": "Slug",
+          "type": "Symbol",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "unique": true
+            },
+            {
+              "regexp": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "message": "Lowercase letters, digits and single hyphens only."
+            }
+          ]
+        },
+        {
+          "id": "summary",
+          "name": "Summary",
+          "type": "Text",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "max": 300
+              }
+            }
+          ]
+        },
+        {
+          "id": "role",
+          "name": "Role",
+          "type": "Symbol",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "stack",
+          "name": "Stack",
+          "type": "Array",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [],
+          "items": {
+            "type": "Symbol",
+            "validations": []
+          }
+        },
+        {
+          "id": "metrics",
+          "name": "Metrics",
+          "type": "Array",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [],
+          "items": {
+            "type": "Link",
+            "linkType": "Entry",
+            "validations": [
+              {
+                "linkContentType": [
+                  "metric"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "heroImage",
+          "name": "Hero image",
+          "type": "Link",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkMimetypeGroup": [
+                "image"
+              ]
+            }
+          ],
+          "linkType": "Asset"
+        },
+        {
+          "id": "body",
+          "name": "Body",
+          "type": "RichText",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "enabledNodeTypes": [
+                "heading-2",
+                "heading-3",
+                "ordered-list",
+                "unordered-list",
+                "hr",
+                "blockquote",
+                "embedded-asset-block",
+                "hyperlink"
+              ],
+              "message": "Case study bodies take headings, lists, quotes, links and embedded images."
+            },
+            {
+              "enabledMarks": [
+                "bold",
+                "italic",
+                "code"
+              ],
+              "message": "Only bold, italic and code marks are allowed."
+            }
+          ]
+        },
+        {
+          "id": "publishedDate",
+          "name": "Published date",
+          "type": "Date",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionHero",
+        "type": "ContentType"
+      },
+      "name": "Section: Hero",
+      "description": "The top of a Page: heading, subheading, image and one CTA. Its image is the LCP element.",
+      "displayField": "heading",
+      "fields": [
+        {
+          "id": "heading",
+          "name": "Heading",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "subheading",
+          "name": "Subheading",
+          "type": "Text",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "max": 240
+              }
+            }
+          ]
+        },
+        {
+          "id": "image",
+          "name": "Image",
+          "type": "Link",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkMimetypeGroup": [
+                "image"
+              ]
+            }
+          ],
+          "linkType": "Asset"
+        },
+        {
+          "id": "cta",
+          "name": "CTA",
+          "type": "Link",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkContentType": [
+                "cta"
+              ]
+            }
+          ],
+          "linkType": "Entry"
+        },
+        {
+          "id": "layout",
+          "name": "Layout",
+          "type": "Symbol",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "in": [
+                "centered",
+                "split"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionFeatureGrid",
+        "type": "ContentType"
+      },
+      "name": "Section: Feature grid",
+      "description": "A grid of feature items in 2, 3 or 4 columns.",
+      "displayField": "heading",
+      "fields": [
+        {
+          "id": "heading",
+          "name": "Heading",
+          "type": "Symbol",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "items",
+          "name": "Items",
+          "type": "Array",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "min": 1,
+                "max": 12
+              }
+            }
+          ],
+          "items": {
+            "type": "Link",
+            "linkType": "Entry",
+            "validations": [
+              {
+                "linkContentType": [
+                  "featureItem"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "columns",
+          "name": "Columns",
+          "type": "Integer",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "in": [
+                2,
+                3,
+                4
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionCaseStudyList",
+        "type": "ContentType"
+      },
+      "name": "Section: Case study list",
+      "description": "Cards linking to Case Studies: the ones picked, or the latest N when none are picked.",
+      "displayField": "heading",
+      "fields": [
+        {
+          "id": "heading",
+          "name": "Heading",
+          "type": "Symbol",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "caseStudies",
+          "name": "Case studies",
+          "type": "Array",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [],
+          "items": {
+            "type": "Link",
+            "linkType": "Entry",
+            "validations": [
+              {
+                "linkContentType": [
+                  "caseStudy"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "limit",
+          "name": "Limit",
+          "type": "Integer",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "range": {
+                "min": 1,
+                "max": 12
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionRichText",
+        "type": "ContentType"
+      },
+      "name": "Section: Rich text",
+      "description": "Formatted text that can embed images and Case Study cards.",
+      "displayField": "internalName",
+      "fields": [
+        {
+          "id": "internalName",
+          "name": "Internal name",
+          "type": "Symbol",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": true,
+          "validations": []
+        },
+        {
+          "id": "body",
+          "name": "Body",
+          "type": "RichText",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "enabledNodeTypes": [
+                "heading-2",
+                "heading-3",
+                "ordered-list",
+                "unordered-list",
+                "hr",
+                "blockquote",
+                "embedded-asset-block",
+                "embedded-entry-block",
+                "hyperlink",
+                "entry-hyperlink"
+              ],
+              "message": "Rich text takes headings, lists, quotes, links, embedded images and embedded Case Studies."
+            },
+            {
+              "enabledMarks": [
+                "bold",
+                "italic",
+                "code"
+              ],
+              "message": "Only bold, italic and code marks are allowed."
+            },
+            {
+              "nodes": {
+                "embedded-entry-block": [
+                  {
+                    "linkContentType": [
+                      "caseStudy"
+                    ],
+                    "message": "Only Case Studies can be embedded."
+                  }
+                ],
+                "entry-hyperlink": [
+                  {
+                    "linkContentType": [
+                      "caseStudy"
+                    ],
+                    "message": "Only Case Studies can be linked."
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionMedia",
+        "type": "ContentType"
+      },
+      "name": "Section: Media",
+      "description": "One image with required alt text and an optional caption.",
+      "displayField": "alt",
+      "fields": [
+        {
+          "id": "image",
+          "name": "Image",
+          "type": "Link",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkMimetypeGroup": [
+                "image"
+              ]
+            }
+          ],
+          "linkType": "Asset"
+        },
+        {
+          "id": "alt",
+          "name": "Alt text",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "min": 1,
+                "max": 200
+              }
+            }
+          ]
+        },
+        {
+          "id": "caption",
+          "name": "Caption",
+          "type": "Symbol",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionMetrics",
+        "type": "ContentType"
+      },
+      "name": "Section: Metrics",
+      "description": "A row of measured numbers.",
+      "displayField": "heading",
+      "fields": [
+        {
+          "id": "heading",
+          "name": "Heading",
+          "type": "Symbol",
+          "required": false,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "metrics",
+          "name": "Metrics",
+          "type": "Array",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "size": {
+                "min": 1,
+                "max": 8
+              }
+            }
+          ],
+          "items": {
+            "type": "Link",
+            "linkType": "Entry",
+            "validations": [
+              {
+                "linkContentType": [
+                  "metric"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "sectionCta",
+        "type": "ContentType"
+      },
+      "name": "Section: CTA",
+      "description": "A full-width call to action.",
+      "displayField": "internalName",
+      "fields": [
+        {
+          "id": "internalName",
+          "name": "Internal name",
+          "type": "Symbol",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": true,
+          "validations": []
+        },
+        {
+          "id": "cta",
+          "name": "CTA",
+          "type": "Link",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkContentType": [
+                "cta"
+              ]
+            }
+          ],
+          "linkType": "Entry"
+        },
+        {
+          "id": "tone",
+          "name": "Tone",
+          "type": "Symbol",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "in": [
+                "primary",
+                "quiet"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "sys": {
+        "id": "page",
+        "type": "ContentType"
+      },
+      "name": "Page",
+      "description": "A Page under /lab, built from an ordered list of Sections.",
+      "displayField": "title",
+      "fields": [
+        {
+          "id": "title",
+          "name": "Title",
+          "type": "Symbol",
+          "required": true,
+          "localized": true,
+          "disabled": false,
+          "omitted": false,
+          "validations": []
+        },
+        {
+          "id": "slug",
+          "name": "Slug",
+          "type": "Symbol",
+          "required": true,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "unique": true
+            },
+            {
+              "regexp": {
+                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+              },
+              "message": "Lowercase letters, digits and single hyphens only."
+            }
+          ]
+        },
+        {
+          "id": "seo",
+          "name": "SEO",
+          "type": "Link",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [
+            {
+              "linkContentType": [
+                "seo"
+              ]
+            }
+          ],
+          "linkType": "Entry"
+        },
+        {
+          "id": "sections",
+          "name": "Sections",
+          "type": "Array",
+          "required": false,
+          "localized": false,
+          "disabled": false,
+          "omitted": false,
+          "validations": [],
+          "items": {
+            "type": "Link",
+            "linkType": "Entry",
+            "validations": [
+              {
+                "linkContentType": [
+                  "sectionHero",
+                  "sectionFeatureGrid",
+                  "sectionCaseStudyList",
+                  "sectionRichText",
+                  "sectionMedia",
+                  "sectionMetrics",
+                  "sectionCta"
+                ],
+                "message": "A Page holds Sections only."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "editorInterfaces": [
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "cta"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "url",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "A site path (/lab/work/foo) or an https:// URL. Site paths are written without the /es prefix; the site adds it."
+          }
+        },
+        {
+          "fieldId": "style",
+          "widgetNamespace": "builtin",
+          "widgetId": "radio",
+          "settings": {
+            "helpText": "primary = filled button, secondary = outlined, link = text link."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "metric"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "value",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "The number with its unit, as shown (1.4 s, 0.02, 98). Localized so Spanish can use a decimal comma."
+          }
+        },
+        {
+          "fieldId": "context",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "Where the number comes from, such as \"mobile, median of 3 runs\"."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "featureItem"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "icon",
+          "widgetNamespace": "builtin",
+          "widgetId": "dropdown",
+          "settings": {
+            "helpText": "Leave empty for no icon."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "seo"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "metaTitle",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "Shown in the browser tab and search results. Up to 70 characters."
+          }
+        },
+        {
+          "fieldId": "metaDescription",
+          "widgetNamespace": "builtin",
+          "widgetId": "multipleLine",
+          "settings": {
+            "helpText": "The search result snippet. Up to 160 characters."
+          }
+        },
+        {
+          "fieldId": "ogImage",
+          "widgetNamespace": "builtin",
+          "widgetId": "assetLinkEditor",
+          "settings": {
+            "helpText": "Image for link previews. 1200 x 630 works everywhere."
+          }
+        },
+        {
+          "fieldId": "noIndex",
+          "widgetNamespace": "builtin",
+          "widgetId": "boolean",
+          "settings": {
+            "helpText": "Yes adds noindex to this Page."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "caseStudy"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "slug",
+          "widgetNamespace": "builtin",
+          "widgetId": "slugEditor",
+          "settings": {
+            "trackingFieldId": "title",
+            "helpText": "The URL part after /lab/work/. Shared by both locales."
+          }
+        },
+        {
+          "fieldId": "summary",
+          "widgetNamespace": "builtin",
+          "widgetId": "multipleLine",
+          "settings": {
+            "helpText": "One or two sentences for cards and the meta description."
+          }
+        },
+        {
+          "fieldId": "stack",
+          "widgetNamespace": "builtin",
+          "widgetId": "tagEditor",
+          "settings": {
+            "helpText": "Technologies, one per tag. Not translated."
+          }
+        },
+        {
+          "fieldId": "metrics",
+          "widgetNamespace": "builtin",
+          "widgetId": "entryLinksEditor",
+          "settings": {
+            "helpText": "Measured results, shown as a row of numbers."
+          }
+        },
+        {
+          "fieldId": "publishedDate",
+          "widgetNamespace": "builtin",
+          "widgetId": "datePicker",
+          "settings": {
+            "format": "dateonly",
+            "helpText": "Orders the latest-N case study list, newest first."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionHero"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "image",
+          "widgetNamespace": "builtin",
+          "widgetId": "assetLinkEditor",
+          "settings": {
+            "helpText": "Loads first, with priority. Upload at least 1600 px wide."
+          }
+        },
+        {
+          "fieldId": "layout",
+          "widgetNamespace": "builtin",
+          "widgetId": "radio",
+          "settings": {
+            "helpText": "centered = text over the image, split = text beside it."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionFeatureGrid"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "columns",
+          "widgetNamespace": "builtin",
+          "widgetId": "radio",
+          "settings": {
+            "helpText": "Columns on wide screens. Phones always show one."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionCaseStudyList"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "caseStudies",
+          "widgetNamespace": "builtin",
+          "widgetId": "entryLinksEditor",
+          "settings": {
+            "helpText": "Pick and order Case Studies. Leave empty to show the latest ones."
+          }
+        },
+        {
+          "fieldId": "limit",
+          "widgetNamespace": "builtin",
+          "widgetId": "numberEditor",
+          "settings": {
+            "helpText": "How many to show when none are picked. Defaults to 3."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionRichText"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "internalName",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "Only for finding this block in the editor. Not shown on the site."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionMedia"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "alt",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "Describe what the image shows for someone who can't see it. Required, so every image on the site has alt text."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionMetrics"
+          }
+        }
+      },
+      "controls": []
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "sectionCta"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "internalName",
+          "widgetNamespace": "builtin",
+          "widgetId": "singleLine",
+          "settings": {
+            "helpText": "Only for finding this block in the editor. Not shown on the site."
+          }
+        },
+        {
+          "fieldId": "tone",
+          "widgetNamespace": "builtin",
+          "widgetId": "radio",
+          "settings": {
+            "helpText": "primary = coloured band, quiet = plain background."
+          }
+        }
+      ]
+    },
+    {
+      "sys": {
+        "contentType": {
+          "sys": {
+            "id": "page"
+          }
+        }
+      },
+      "controls": [
+        {
+          "fieldId": "slug",
+          "widgetNamespace": "builtin",
+          "widgetId": "slugEditor",
+          "settings": {
+            "trackingFieldId": "title",
+            "helpText": "The URL part after /lab/. The landing Page uses the slug lab and renders at /lab itself."
+          }
+        },
+        {
+          "fieldId": "seo",
+          "widgetNamespace": "builtin",
+          "widgetId": "entryCardEditor",
+          "settings": {
+            "helpText": "One SEO entry per Page."
+          }
+        },
+        {
+          "fieldId": "sections",
+          "widgetNamespace": "builtin",
+          "widgetId": "entryCardsEditor",
+          "settings": {
+            "helpText": "Drag to reorder. The order here is the order on the Page."
+          }
+        }
+      ]
+    }
+  ]
+}

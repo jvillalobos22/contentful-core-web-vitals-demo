@@ -1,0 +1,123 @@
+{
+  "assets": [
+    {
+      "sys": { "id": "heroImage", "type": "Asset" },
+      "fields": {
+        "title": { "en-US": "Page builder hero", "es": "Portada del constructor de páginas" },
+        "file": {
+          "en-US": {
+            "url": "https://images.example.com/hero.jpg",
+            "fileName": "hero.jpg",
+            "contentType": "image/jpeg",
+            "details": { "image": { "width": 1600, "height": 900 } }
+          }
+        }
+      }
+    }
+  ],
+  "entries": [
+    {
+      "sys": { "id": "labPage", "type": "Entry", "contentType": { "sys": { "id": "page" } } },
+      "fields": {
+        "title": { "en-US": "Page builder", "es": "Constructor de páginas" },
+        "slug": { "en-US": "lab" },
+        "seo": { "en-US": { "sys": { "type": "Link", "linkType": "Entry", "id": "labSeo" } } },
+        "sections": {
+          "en-US": [
+            { "sys": { "type": "Link", "linkType": "Entry", "id": "labHero" } },
+            { "sys": { "type": "Link", "linkType": "Entry", "id": "labFeatures" } },
+            { "sys": { "type": "Link", "linkType": "Entry", "id": "labStory" } },
+            { "sys": { "type": "Link", "linkType": "Entry", "id": "labMedia" } }
+          ]
+        }
+      }
+    },
+    {
+      "sys": { "id": "labSeo", "type": "Entry", "contentType": { "sys": { "id": "seo" } } },
+      "fields": {
+        "metaTitle": { "en-US": "Page builder demo", "es": "Demo del constructor de páginas" },
+        "noIndex": { "en-US": false }
+      }
+    },
+    {
+      "sys": { "id": "labHero", "type": "Entry", "contentType": { "sys": { "id": "sectionHero" } } },
+      "fields": {
+        "heading": { "en-US": "Pages built from blocks", "es": "Páginas hechas con bloques" },
+        "image": { "en-US": { "sys": { "type": "Link", "linkType": "Asset", "id": "heroImage" } } },
+        "cta": { "en-US": { "sys": { "type": "Link", "linkType": "Entry", "id": "workCta" } } },
+        "layout": { "en-US": "split" }
+      }
+    },
+    {
+      "sys": { "id": "workCta", "type": "Entry", "contentType": { "sys": { "id": "cta" } } },
+      "fields": {
+        "label": { "en-US": "See the work", "es": "Ver el trabajo" },
+        "url": { "en-US": "/lab/work/page-builder" },
+        "style": { "en-US": "primary" }
+      }
+    },
+    {
+      "sys": { "id": "labFeatures", "type": "Entry", "contentType": { "sys": { "id": "sectionFeatureGrid" } } },
+      "fields": {
+        "heading": { "en-US": "What it shows" },
+        "items": { "en-US": [{ "sys": { "type": "Link", "linkType": "Entry", "id": "featureSpeed" } }] },
+        "columns": { "en-US": 3 }
+      }
+    },
+    {
+      "sys": { "id": "featureSpeed", "type": "Entry", "contentType": { "sys": { "id": "featureItem" } } },
+      "fields": {
+        "title": { "en-US": "Fast pages", "es": "Páginas rápidas" },
+        "icon": { "en-US": "gauge" }
+      }
+    },
+    {
+      "sys": { "id": "labStory", "type": "Entry", "contentType": { "sys": { "id": "sectionRichText" } } },
+      "fields": {
+        "body": {
+          "en-US": {
+            "nodeType": "document",
+            "data": {},
+            "content": [
+              {
+                "nodeType": "paragraph",
+                "data": {},
+                "content": [{ "nodeType": "text", "value": "Read the case study.", "marks": [{ "type": "bold" }], "data": {} }]
+              },
+              {
+                "nodeType": "embedded-entry-block",
+                "data": { "target": { "sys": { "type": "Link", "linkType": "Entry", "id": "pageBuilderStudy" } } },
+                "content": []
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "sys": { "id": "pageBuilderStudy", "type": "Entry", "contentType": { "sys": { "id": "caseStudy" } } },
+      "fields": {
+        "title": { "en-US": "A page builder on Contentful" },
+        "slug": { "en-US": "page-builder" },
+        "summary": { "en-US": "Typed Sections rendered by a Block Registry." },
+        "stack": { "en-US": ["Next.js", "Contentful"] },
+        "metrics": { "en-US": [{ "sys": { "type": "Link", "linkType": "Entry", "id": "lcpMetric" } }] },
+        "publishedDate": { "en-US": "2026-12-02" }
+      }
+    },
+    {
+      "sys": { "id": "lcpMetric", "type": "Entry", "contentType": { "sys": { "id": "metric" } } },
+      "fields": {
+        "label": { "en-US": "LCP", "es": "LCP" },
+        "value": { "en-US": "1.4 s", "es": "1,4 s" }
+      }
+    },
+    {
+      "sys": { "id": "labMedia", "type": "Entry", "contentType": { "sys": { "id": "sectionMedia" } } },
+      "fields": {
+        "image": { "en-US": { "sys": { "type": "Link", "linkType": "Asset", "id": "heroImage" } } },
+        "alt": { "en-US": "Sections stacked into a page", "es": "Secciones apiladas en una página" }
+      }
+    }
+  ]
+}
