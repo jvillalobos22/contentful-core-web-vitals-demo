@@ -1,9 +1,9 @@
 {
-  "label": "not measured yet",
-  "measuredOn": null,
-  "lcpMs": null,
-  "cls": null,
-  "tbtMs": null,
-  "firstLoadJsGzipBytes": null,
-  "buildSeconds": null
+  "label": "smoke",
+  "measuredOn": "2026-12-02",
+  "lcpMs": 764.846,
+  "cls": 0,
+  "tbtMs": 68,
+  "firstLoadJsGzipBytes": 101929,
+  "buildSeconds": 18.4
 }
