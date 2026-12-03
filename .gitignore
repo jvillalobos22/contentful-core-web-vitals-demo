@@ -5,3 +5,8 @@ dist/
 cdk.out/
 .env*
 !.env.example
+.lighthouseci/
+test-results/
+playwright-report/
+*.tsbuildinfo
+next-env.d.ts

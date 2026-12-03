@@ -1,0 +1,26 @@
+{
+  "juan-headshot": {
+    "width": 1600,
+    "height": 1066
+  },
+  "medi-cal-public-website": {
+    "width": 1600,
+    "height": 981
+  },
+  "medi-cal-public-website-hero": {
+    "width": 1600,
+    "height": 650
+  },
+  "medi-cal-provider-portal": {
+    "width": 1600,
+    "height": 940
+  },
+  "medi-cal-provider-portal-table": {
+    "width": 1086,
+    "height": 330
+  },
+  "portfolio-architecture": {
+    "width": 1051,
+    "height": 742
+  }
+}

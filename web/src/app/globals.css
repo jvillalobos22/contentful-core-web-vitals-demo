@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Palette from juanton-dev-portfolio's globals.css. */
+:root {
+  --ink: #0d0d0d;
+  --paper: #fafaf8;
+  --stone: #e8e6e1;
+  --muted: #6b6762;
+  --graphite: #5c5956;
+  --accent: #c7341a;
+  --accent-hover: #a82a14;
+  --on-accent: #ffffff;
+  --shadow: var(--ink);
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #fafaf8;
+    --paper: #0d0d0d;
+    --stone: #262624;
+    --muted: #bfbbb6;
+    --graphite: #a8a5a0;
+    --accent: #ff6b4a;
+    --accent-hover: #ff8266;
+    --on-accent: #0d0d0d;
+    --shadow: var(--accent);
+  }
+}
+
+@layer base {
+  html {
+    font-size: 18px;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-paper font-body text-ink antialiased;
+    line-height: 1.65;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  a {
+    @apply transition-colors;
+  }
+  a:hover {
+    @apply text-accent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    @apply bg-accent text-paper;
+  }
+}
+
+@layer components {
+  .container-lab {
+    @apply mx-auto w-full max-w-container px-5 sm:px-8;
+  }
+  .label {
+    @apply font-mono text-xs font-medium uppercase tracking-[0.15em] text-muted;
+  }
+  .btn {
+    @apply inline-flex items-center gap-2 border-2 border-ink px-6 py-3 font-display text-sm font-semibold uppercase tracking-wider transition;
+  }
+  .btn:hover {
+    @apply -translate-x-0.5 -translate-y-0.5 bg-ink text-paper shadow-brutal;
+  }
+  .btn-primary {
+    @apply border-accent bg-accent text-on-accent;
+  }
+  .btn-primary:hover {
+    @apply border-accent-hover bg-accent-hover text-on-accent;
+  }
+  .btn-link {
+    @apply border-transparent px-0 underline decoration-accent decoration-2 underline-offset-4;
+  }
+  .btn-link:hover {
+    @apply translate-x-0 translate-y-0 bg-transparent text-accent shadow-none;
+  }
+  .frame {
+    @apply border-2 border-ink shadow-brutal;
+  }
+
+  /* Rich text from Contentful. */
+  .rich-text {
+    @apply max-w-[68ch] text-lg;
+  }
+  .rich-text > * + * {
+    @apply mt-5;
+  }
+  .rich-text h2 {
+    @apply mt-12 text-3xl sm:text-4xl;
+  }
+  .rich-text h2:first-child {
+    @apply mt-0;
+  }
+  .rich-text h3 {
+    @apply mt-8 text-2xl;
+  }
+  .rich-text p a,
+  .rich-text li a {
+    @apply underline decoration-accent decoration-2 underline-offset-4;
+  }
+  .rich-text ul {
+    @apply list-none space-y-3 pl-0;
+  }
+  .rich-text li {
+    @apply relative pl-6;
+  }
+  .rich-text li::before {
+    content: "";
+    @apply absolute left-0 top-[0.65em] h-2 w-2 bg-accent;
+  }
+  .rich-text b,
+  .rich-text strong {
+    @apply font-semibold;
+  }
+}
