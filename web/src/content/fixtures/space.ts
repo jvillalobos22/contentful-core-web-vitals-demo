@@ -164,7 +164,7 @@ const caseStudyMetrics: CdaEntry[] = [
   entry("metric-portal-providers", "metric", {
     label: t("Providers served", "Proveedores atendidos"),
     value: shared("50,000+"),
-    context: t("$120M+ in annual claims", "Más de 120 millones de dólares en reclamaciones al año"),
+    context: t("$120B+ in annual claims", "Más de 120 billones de dólares en reclamaciones al año"),
   }),
 ];
 
@@ -328,8 +328,8 @@ const caseStudies: CdaEntry[] = [
     title: t("Medi-Cal Provider Portal", "Portal de proveedores de Medi-Cal"),
     slug: shared("medi-cal-provider-portal"),
     summary: t(
-      "Frontend architecture and design systems for a multi-tenant health care platform where 50,000+ providers manage $120M+ in annual Medi-Cal claims.",
-      "Arquitectura frontend y sistemas de diseño para una plataforma sanitaria multiinquilino donde más de 50.000 proveedores gestionan más de 120 millones de dólares al año en reclamaciones a Medi-Cal.",
+      "Frontend architecture and design systems for a multi-tenant health care platform where 50,000+ providers manage $120B+ in annual Medi-Cal claims.",
+      "Arquitectura frontend y sistemas de diseño para una plataforma sanitaria multiinquilino donde más de 50.000 proveedores gestionan más de 120 billones de dólares al año en reclamaciones a Medi-Cal.",
     ),
     role: t("Software Engineering Lead, Frontend Technical Lead (Oct 2022 – present)", "Líder de ingeniería de software y líder técnico de frontend (oct. 2022 – hoy)"),
     stack: shared(["React", "TypeScript", "Next.js", "GraphQL", "Tailwind CSS", "Storybook", "Cypress"]),

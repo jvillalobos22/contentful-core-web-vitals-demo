@@ -79,12 +79,6 @@ const env = (name: string, fallback?: string): string => {
   return value;
 };
 
-const client = createClient(
-  { accessToken: env("CONTENTFUL_MANAGEMENT_TOKEN") },
-  { type: "plain", defaults: { spaceId: env("CONTENTFUL_SPACE_ID"), environmentId: env("CONTENTFUL_ENVIRONMENT", "master") } },
-);
-await seed(client, fixtures, assetsDir);
-
 function isNotFound(error: unknown): boolean {
   return error instanceof Error && (error.name === "NotFound" || /"status":\s*404/.test(error.message));
 }
@@ -177,3 +171,10 @@ async function seed(cma: PlainClientAPI, data: Fixtures, dir: string) {
   for (const entry of data.entries) await upsertEntry(cma, entry);
   console.log(`Seeded ${data.assets.length} assets and ${data.entries.length} entries.`);
 }
+
+// Last, so the consts above are initialized before seed() reads them.
+const client = createClient(
+  { accessToken: env("CONTENTFUL_MANAGEMENT_TOKEN") },
+  { type: "plain", defaults: { spaceId: env("CONTENTFUL_SPACE_ID"), environmentId: env("CONTENTFUL_ENVIRONMENT", "master") } },
+);
+await seed(client, fixtures, assetsDir);

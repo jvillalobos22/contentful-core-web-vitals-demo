@@ -35,7 +35,7 @@ Optional: Settings → Environments → add a sandbox for trying model changes (
 
 ### 2. Create the tokens
 
-- **CMA** (Content Management API), for `cf:migrate` and `cf:seed`: profile menu → Account settings → CMA tokens → Create personal access token. It can change every space you own, so it stays on your machine and never goes into AWS.
+- **CMA** (Content Management API), for `cf:migrate` and `cf:seed`: profile menu → Account settings → CMA tokens → Create personal access token, then add your organization under **Authorize access** on that token. Without it every call fails with `401 OrganizationAccessGrantRequired: Access token invalid`. It can change every space you own, so it stays on your machine and never goes into AWS.
 - **CDA and CPA** (Content Delivery and Content Preview API), for builds: Settings → API keys → Add API key. One key shows the Space ID, the Content Delivery API access token and the Content Preview API access token.
 
 ### 3. Export them in this shell
