@@ -49,3 +49,7 @@ CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on e
 Not deployed. The build machine has no AWS credentials and no Contentful space exists. Infra is proven by `cdk synth` and assertion tests, and content by the seed dry run and builds against the mock. `docs/deploy.md` has the ordered steps for the owner, from creating the space to measuring publish to live, including teardown and the questions still open.
 
 To regenerate the fixture images from the portfolio repo: `npm run fixtures:images -w web -- /path/to/juanton-dev-portfolio`.
+
+## License
+
+The code is MIT (`LICENSE`). The fonts in `web/src/fonts/` are under the SIL Open Font License 1.1: each one's copyright line and license text are in the `OFL-*.txt` files beside it.

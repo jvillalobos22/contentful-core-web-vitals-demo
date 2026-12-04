@@ -2,6 +2,7 @@
   "name": "@lab/contentful",
   "version": "0.0.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "exports": {
     "./types": "./generated/types.ts",

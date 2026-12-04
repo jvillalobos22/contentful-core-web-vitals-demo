@@ -1,6 +1,7 @@
 {
   "name": "contentful-page-builder-demo",
   "private": true,
+  "license": "MIT",
   "version": "0.0.0",
   "workspaces": [
     "web",
