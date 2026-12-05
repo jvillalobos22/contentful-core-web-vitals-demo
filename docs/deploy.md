@@ -215,7 +215,7 @@ The landing Page (slug `lab`) is the exception: its link opens `/lab/lab/`, a 40
 
 ### 17. Try the publish path
 
-In Contentful, open the **Page builder lab** Page, drag one Section above another in **Sections**, and publish. A Rebuild starts within seconds (`aws codebuild list-builds-for-project --project-name LabDemoRebuild --max-items 1`), and the landing Page shows the new order once it finishes. This is the screen recording the plan asks for (docs/plan.md, "Build order", step 4).
+In Contentful, open the **Contentful SSG lab** Page, drag one Section above another in **Sections**, and publish. A Rebuild starts within seconds (`aws codebuild list-builds-for-project --project-name LabDemoRebuild --max-items 1`), and the landing Page shows the new order once it finishes. This is the screen recording the plan asks for (docs/plan.md, "Build order", step 4).
 
 ## Measure publish to live
 

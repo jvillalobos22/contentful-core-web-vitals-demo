@@ -182,7 +182,7 @@ export class SiteStack extends Stack {
 
     const site = hostSite(
       { bucket: "SiteBucket", htmlHeaders: "HtmlHeaders", immutableHeaders: "ImmutableHeaders", distribution: "SiteDistribution" },
-      { comment: "Contentful page builder demo (/lab)" },
+      { comment: "Contentful + Next.js SSG demo (/lab)" },
     );
     this.bucket = site.bucket;
     this.distribution = site.distribution;
@@ -197,7 +197,7 @@ export class SiteStack extends Stack {
         distribution: "PreviewDistribution",
       },
       {
-        comment: "Contentful page builder demo Preview (drafts, noindex)",
+        comment: "Contentful + Next.js SSG demo Preview (drafts, noindex)",
         extraHeaders: [{ header: "X-Robots-Tag", value: PREVIEW_ROBOTS, override: true }],
       },
     ));

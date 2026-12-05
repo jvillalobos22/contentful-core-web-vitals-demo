@@ -397,8 +397,8 @@ const landingSections: CdaEntry[] = [
   entry("landing-hero", "sectionHero", {
     heading: t("Pages built from blocks, not templates", "Páginas hechas de bloques, no de plantillas"),
     subheading: t(
-      "A small page builder on Contentful and Next.js. Editors compose each page from typed sections, and the site ships it as static HTML in English and Spanish.",
-      "Un pequeño constructor de páginas sobre Contentful y Next.js. Quien edita arma cada página con secciones tipadas, y el sitio la publica como HTML estático en inglés y en español.",
+      "A CMS-driven static site built with Contentful and Next.js. Editors compose each page from typed sections, and the site ships it as static HTML in English and Spanish.",
+      "Un sitio estático gestionado desde un CMS, hecho con Contentful y Next.js. Quien edita arma cada página con secciones tipadas, y el sitio la publica como HTML estático en inglés y en español.",
     ),
     image: shared(assetLink("asset-juan-headshot")),
     cta: shared(entryLink("cta-how-it-works")),
@@ -417,7 +417,7 @@ const landingSections: CdaEntry[] = [
   entry("landing-story", "sectionRichText", {
     body: t(
       rt.doc(
-        rt.h2("Why a page builder"),
+        rt.h2("Why compose pages from blocks"),
         rt.p(
           "Marketing and product teams ship pages faster when they assemble them from blocks that engineering has already made fast, accessible and on-brand. The hard part is not the blocks. It is the contract between the CMS and the code: typed content, a registry that maps each block to a component, and a build that fails before a page does.",
         ),
@@ -427,7 +427,7 @@ const landingSections: CdaEntry[] = [
         rt.embedEntry("case-study-medi-cal-provider-portal"),
       ),
       rt.doc(
-        rt.h2("Por qué un constructor de páginas"),
+        rt.h2("Por qué componer páginas con bloques"),
         rt.p(
           "Los equipos de marketing y de producto publican páginas más rápido cuando las arman con bloques que ingeniería ya hizo rápidos, accesibles y fieles a la marca. Lo difícil no son los bloques, sino el contrato entre el CMS y el código: contenido tipado, un registro que asigna cada bloque a un componente y una compilación que falla antes que una página.",
         ),
@@ -549,10 +549,10 @@ const howItWorksSections: CdaEntry[] = [
 
 const seos: CdaEntry[] = [
   entry("seo-landing", "seo", {
-    metaTitle: t("Page builder lab | Juan Villalobos", "Laboratorio de páginas | Juan Villalobos"),
+    metaTitle: t("Contentful SSG lab | Juan Villalobos", "Laboratorio SSG con Contentful | Juan Villalobos"),
     metaDescription: t(
-      "A Contentful page builder rendered by Next.js as static HTML: typed sections, a block registry, English and Spanish, held to Core Web Vitals budgets.",
-      "Un constructor de páginas en Contentful que Next.js publica como HTML estático: secciones tipadas, registro de bloques, dos idiomas y metas de Core Web Vitals.",
+      "A CMS-driven static site built with Contentful and Next.js: typed sections, a block registry, English and Spanish, held to Core Web Vitals budgets and served from AWS.",
+      "Un sitio estático gestionado desde Contentful y generado con Next.js: secciones tipadas, registro de bloques, dos idiomas, metas de Core Web Vitals y alojamiento en AWS.",
     ),
     ogImage: shared(assetLink("asset-juan-headshot")),
     noIndex: shared(false),
@@ -560,7 +560,7 @@ const seos: CdaEntry[] = [
   entry("seo-how-it-works", "seo", {
     metaTitle: t("How this page is built | Juan Villalobos", "Cómo se construye esta página | Juan Villalobos"),
     metaDescription: t(
-      "The content model, the render path and the measured Core Web Vitals behind the page builder lab.",
+      "The content model, the render path and the measured Core Web Vitals behind the Contentful SSG lab.",
       "El modelo de contenido, el camino de renderizado y las Core Web Vitals medidas detrás del laboratorio.",
     ),
     ogImage: shared(assetLink("asset-portfolio-architecture")),
@@ -570,7 +570,7 @@ const seos: CdaEntry[] = [
 
 const pages: CdaEntry[] = [
   entry("page-landing", "page", {
-    title: t("Page builder lab", "Laboratorio de páginas"),
+    title: t("Contentful SSG lab", "Laboratorio SSG con Contentful"),
     slug: shared("lab"),
     seo: shared(entryLink("seo-landing")),
     sections: shared(landingSections.map((section) => entryLink(section.sys.id))),
