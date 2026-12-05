@@ -35,7 +35,7 @@ Lighthouse stays out of `npm run check` because this machine is short on memory.
 
 On this machine, run Playwright and Lighthouse one at a time: `flock /tmp/contentful-demo-heavy.lock npm run e2e` (`measure` takes the lock itself).
 
-CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on every pull request and push to `main`, and fails on any budget. The repo is on GitHub (`jvillalobos22/contentful-page-builder-demo`, private), so the workflow runs there.
+CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on every pull request and push to `main`, and fails on any budget. The repo is on GitHub (`jvillalobos22/contentful-core-web-vitals-demo`, private), so the workflow runs there.
 
 ## Where decisions live
 
