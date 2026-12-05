@@ -1,6 +1,6 @@
-# Contentful page builder demo
+# Contentful demo
 
-A small page builder for juanvillalobos.me/lab. Editors compose each Page in Contentful from seven typed Sections; Next.js reads them at build time through one Content Source, renders them with a Block Registry and exports static HTML in English and Spanish to S3 behind CloudFront. Publishing in Contentful starts a CodeBuild Rebuild, saving a draft starts a Preview build, and every page reports Field Vitals from real visits. Every /lab page is held to Core Web Vitals budgets in CI.
+A small Contentful demo app for juanvillalobos.me/lab. I made this to showcase how to setup Contentful as a CMS and how I could use Core Web Vitals to track performance of the site in a deployed application that copies part of my portfolio site. Editors compose each Page in Contentful from seven typed Sections; Next.js reads them at build time through one Content Source, renders them with a Block Registry and exports static HTML in English and Spanish to S3 behind CloudFront. Publishing in Contentful starts a CodeBuild Rebuild, saving a draft starts a Preview build, and every page reports Field Vitals from real visits. Every /lab page is held to Core Web Vitals budgets in CI.
 
 The plan is `docs/plan.md`; the words are in `GLOSSARY.md`; `/lab/how-it-works/` explains it for a reader who hasn't seen the code.
 
