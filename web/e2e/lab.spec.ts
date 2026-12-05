@@ -24,7 +24,7 @@ test("the landing Page renders its Sections in CMS order", async ({ page }) => {
     "Pages built from blocks, not templates",
     "What the lab proves",
     "Case studies",
-    "Why a page builder",
+    "Why compose pages from blocks",
     "Get in touch",
   ]);
   await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);

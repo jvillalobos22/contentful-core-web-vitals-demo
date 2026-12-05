@@ -278,12 +278,12 @@ describe("RebuildStack GitHub source", () => {
       contentfulDelivery: secrets.contentfulDelivery,
       contentfulPreview: secrets.contentfulPreview,
       webhookSecret: secrets.webhookSecret,
-      source: { kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" },
+      source: { kind: "github", owner: "jvillalobos22", repo: "contentful-core-web-vitals-demo", branch: "main" },
     });
     const github = Template.fromStack(stack);
 
     github.resourcePropertiesCountIs("AWS::CodeBuild::Project", {
-      Source: Match.objectLike({ Type: "GITHUB", Location: "https://github.com/jvillalobos22/contentful-page-builder-demo.git" }),
+      Source: Match.objectLike({ Type: "GITHUB", Location: "https://github.com/jvillalobos22/contentful-core-web-vitals-demo.git" }),
       SourceVersion: "main",
       Triggers: { Webhook: false },
     }, 2);

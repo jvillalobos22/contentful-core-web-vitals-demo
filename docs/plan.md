@@ -4,7 +4,7 @@ Dec 2, 2026 · @Juan Villalobos
 
 ## Goal
 
-Build a small page builder on juanvillalobos.me: Contentful holds composable page sections, and the site renders any page an editor assembles from them, fast. It mirrors what the Salesforce Experience Library / Page Builder team does, so it answers the two gaps the role analysis named: recent CMS-driven page rendering and measured web performance.
+Build a small CMS-driven static site (SSG) on juanvillalobos.me with Contentful and Next.js: Contentful holds composable page sections, and the site renders any page an editor assembles from them, fast. It sets up a simple pattern for capturing Core Web Vitals to show the demo's speed, and it deploys on AWS to show system design and AWS experience. That answers the two gaps the role analysis named: recent CMS-driven page rendering and measured web performance.
 
 What the finished demo should let you say, with proof:
 
@@ -39,12 +39,12 @@ Three page types, about six pages, all under one route prefix so the demo never 
 
 | Page | Route | What it proves |
 | --- | --- | --- |
-| Page builder landing | /lab | A page assembled only from CMS section blocks: hero, feature grid, case study list, call to action |
+| Lab landing | /lab | A page assembled only from CMS section blocks: hero, feature grid, case study list, call to action |
 | Case study (x2) | /lab/work/\[slug\] | Structured content with metrics and rich text with embedded images; reuse two case studies already on your site |
 | How this page is built | /lab/how-it-works | The content model, the render path and the live Core Web Vitals numbers, written for a hiring manager |
 | Spanish versions | /es/lab/... | Same entries in the second locale, with hreflang links |
 
-The landing page is the centerpiece. In Contentful you reorder its sections or add one, publish, and an automatic rebuild puts the new page live on CloudFront with no manual step. That is the Page Builder story in one screen recording.
+The landing page is the centerpiece. In Contentful you reorder its sections or add one, publish, and an automatic rebuild puts the new page live on CloudFront with no manual step. That is the CMS-to-static-site story in one screen recording.
 
 ## Content model
 
@@ -136,7 +136,7 @@ A good fit for your agentic workflow: write a short spec per step and let agents
 
 Draft resume line, to use only once the work exists and the numbers are real:
 
-> Built a CMS-driven page builder on Contentful and Next.js: 13 typed content blocks rendered through a component registry, English and Spanish, statically exported to S3 and CloudFront and rebuilt on every publish. Held LCP \[X\] s, INP \[Y\] ms and CLS \[Z\] on every page, enforced by Lighthouse CI budgets on each pull request.
+> Built a CMS-driven static site on Contentful and Next.js: 13 typed content blocks rendered through a component registry, English and Spanish, statically exported to S3 and CloudFront and rebuilt on every publish. Held LCP \[X\] s, INP \[Y\] ms and CLS \[Z\] on every page, enforced by Lighthouse CI budgets on each pull request.
 
 ## Open questions
 

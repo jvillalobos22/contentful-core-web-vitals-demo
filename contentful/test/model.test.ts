@@ -89,7 +89,7 @@ describe("content model recorded from the migrations", () => {
   it("accepts site paths and https URLs as cta.url, and nothing else", () => {
     const rule = field("cta", "url").validations.find((v) => "regexp" in v)!.regexp as { pattern: string };
     const re = new RegExp(rule.pattern);
-    for (const ok of ["/", "/lab", "/lab/work/page-builder?x=1#top", "https://www.contentful.com/"]) expect(re.test(ok), ok).toBe(true);
+    for (const ok of ["/", "/lab", "/lab/work/contentful-ssg?x=1#top", "https://www.contentful.com/"]) expect(re.test(ok), ok).toBe(true);
     for (const bad of ["http://example.com", "//evil.example", "lab/work", "javascript:alert(1)", "/has space", ""]) {
       expect(re.test(bad), bad).toBe(false);
     }

@@ -26,9 +26,9 @@ export function defineStacks(app: App, { siteDir, env: processEnv = process.env 
     env,
     // The owner id is from `gh api users/jvillalobos22 --jq .id`. The repo isn't on GitHub
     // yet, so its id is a placeholder no token can match: once it is, fill both from
-    // `gh api repos/jvillalobos22/contentful-page-builder-demo --jq '.owner.id, .id'`.
+    // `gh api repos/jvillalobos22/contentful-core-web-vitals-demo --jq '.owner.id, .id'`.
     owner: { name: "jvillalobos22", id: 5917138 },
-    repo: { name: "contentful-page-builder-demo", id: 0 },
+    repo: { name: "contentful-core-web-vitals-demo", id: 0 },
     branch: "main",
   });
 
@@ -46,7 +46,7 @@ export function defineStacks(app: App, { siteDir, env: processEnv = process.env 
   const site = new SiteStack(app, "LabDemoSiteStack", { env, budgetAlertEmail, siteDir });
 
   // S3 archive until the repo is on GitHub (infra/README.md). Then:
-  // { kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }
+  // { kind: "github", owner: "jvillalobos22", repo: "contentful-core-web-vitals-demo", branch: "main" }
   const source: RebuildSource = { kind: "s3" };
 
   // Strong cross-stack references to the bucket, distribution and secrets.

@@ -1,6 +1,6 @@
 # Agent instructions
 
-A CMS-driven page builder demo for juanvillalobos.me: Contentful holds composable Sections, a Block Registry renders any Page an editor assembles, statically exported to S3 + CloudFront and rebuilt on publish. Plan: `docs/plan.md`. Decisions so far: `docs/decisions.md` (log) and `docs/adr/` (records). Rules to check a diff against: `CODING_STANDARDS.md`.
+A CMS-driven static site (SSG) demo for juanvillalobos.me, built with Contentful and Next.js: Contentful holds composable Sections, a Block Registry renders any Page an editor assembles, and the site is statically exported to S3 + CloudFront on AWS and rebuilt on publish. Every page is held to Core Web Vitals budgets and reports Field Vitals from real visits. Plan: `docs/plan.md`. Decisions so far: `docs/decisions.md` (log) and `docs/adr/` (records). Rules to check a diff against: `CODING_STANDARDS.md`.
 
 Layout follows simple-iphone-workout-tracker (npm workspaces, `infra/` CDK app with assertion tests, ADRs, e2e-first tests) and the stack of juanton-dev-portfolio (Next.js 15 App Router, `output: "export"`, CDK to S3 + CloudFront).
 

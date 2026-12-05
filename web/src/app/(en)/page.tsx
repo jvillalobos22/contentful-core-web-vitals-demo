@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pagePath } from "@/lib/paths";
 
 export const metadata: Metadata = {
-  title: "Page builder lab | Juan Villalobos",
+  title: "Contentful SSG lab | Juan Villalobos",
   robots: { index: false, follow: true },
 };
 
@@ -11,7 +11,7 @@ export default function Home() {
   return (
     <main className="container-lab py-20">
       <h1 className="text-5xl">
-        <a href={pagePath("lab", "en")}>Page builder lab →</a>
+        <a href={pagePath("lab", "en")}>Contentful SSG lab →</a>
       </h1>
       <p className="mt-6 text-xl">
         <a href={pagePath("lab", "es")} hrefLang="es" lang="es">

@@ -3,7 +3,7 @@
     {
       "sys": { "id": "heroImage", "type": "Asset" },
       "fields": {
-        "title": { "en-US": "Page builder hero", "es": "Portada del constructor de páginas" },
+        "title": { "en-US": "Contentful SSG hero", "es": "Portada del sitio estático con Contentful" },
         "file": {
           "en-US": {
             "url": "https://images.example.com/hero.jpg",
@@ -19,7 +19,7 @@
     {
       "sys": { "id": "labPage", "type": "Entry", "contentType": { "sys": { "id": "page" } } },
       "fields": {
-        "title": { "en-US": "Page builder", "es": "Constructor de páginas" },
+        "title": { "en-US": "Contentful SSG", "es": "Sitio estático con Contentful" },
         "slug": { "en-US": "lab" },
         "seo": { "en-US": { "sys": { "type": "Link", "linkType": "Entry", "id": "labSeo" } } },
         "sections": {
@@ -35,7 +35,7 @@
     {
       "sys": { "id": "labSeo", "type": "Entry", "contentType": { "sys": { "id": "seo" } } },
       "fields": {
-        "metaTitle": { "en-US": "Page builder demo", "es": "Demo del constructor de páginas" },
+        "metaTitle": { "en-US": "Contentful SSG demo", "es": "Demo de sitio estático con Contentful" },
         "noIndex": { "en-US": false }
       }
     },
@@ -52,7 +52,7 @@
       "sys": { "id": "workCta", "type": "Entry", "contentType": { "sys": { "id": "cta" } } },
       "fields": {
         "label": { "en-US": "See the work", "es": "Ver el trabajo" },
-        "url": { "en-US": "/lab/work/page-builder" },
+        "url": { "en-US": "/lab/work/contentful-ssg" },
         "style": { "en-US": "primary" }
       }
     },
@@ -86,7 +86,7 @@
               },
               {
                 "nodeType": "embedded-entry-block",
-                "data": { "target": { "sys": { "type": "Link", "linkType": "Entry", "id": "pageBuilderStudy" } } },
+                "data": { "target": { "sys": { "type": "Link", "linkType": "Entry", "id": "contentfulSsgStudy" } } },
                 "content": []
               }
             ]
@@ -95,10 +95,10 @@
       }
     },
     {
-      "sys": { "id": "pageBuilderStudy", "type": "Entry", "contentType": { "sys": { "id": "caseStudy" } } },
+      "sys": { "id": "contentfulSsgStudy", "type": "Entry", "contentType": { "sys": { "id": "caseStudy" } } },
       "fields": {
-        "title": { "en-US": "A page builder on Contentful" },
-        "slug": { "en-US": "page-builder" },
+        "title": { "en-US": "A static site on Contentful and Next.js" },
+        "slug": { "en-US": "contentful-ssg" },
         "summary": { "en-US": "Typed Sections rendered by a Block Registry." },
         "stack": { "en-US": ["Next.js", "Contentful"] },
         "metrics": { "en-US": [{ "sys": { "type": "Link", "linkType": "Entry", "id": "lcpMetric" } }] },

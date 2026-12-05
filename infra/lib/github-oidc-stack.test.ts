@@ -27,7 +27,7 @@ describe("GithubOidcStack", () => {
       StringEquals: {
         "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
         "token.actions.githubusercontent.com:sub":
-          "repo:jvillalobos22@5917138/contentful-page-builder-demo@0:ref:refs/heads/main",
+          "repo:jvillalobos22@5917138/contentful-core-web-vitals-demo@0:ref:refs/heads/main",
       },
     });
   });
