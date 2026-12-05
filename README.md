@@ -35,7 +35,7 @@ Lighthouse stays out of `npm run check` because this machine is short on memory.
 
 On this machine, run Playwright and Lighthouse one at a time: `flock /tmp/contentful-demo-heavy.lock npm run e2e` (`measure` takes the lock itself).
 
-CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on every pull request and push to `main`, and fails on any budget. The repo isn't on GitHub yet, so it hasn't run there; the workflow passes `actionlint`.
+CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on every pull request and push to `main`, and fails on any budget. The repo is on GitHub (`jvillalobos22/contentful-page-builder-demo`, private), so the workflow runs there.
 
 ## Where decisions live
 
@@ -46,7 +46,9 @@ CI, in `.github/workflows/check.yml`, runs the same gate plus Lighthouse CI on e
 
 ## Deploy status
 
-Not deployed. The build machine has no AWS credentials and no Contentful space exists. Infra is proven by `cdk synth` and assertion tests, and content by the seed dry run and builds against the mock. `docs/deploy.md` has the ordered steps for the owner, from creating the space to measuring publish to live, including teardown and the questions still open.
+Live at <https://diofnk82bfv3a.cloudfront.net/lab/>, deployed on 2026-12-05 from commit `2b002a9`: `LabDemoSecretsStack`, `LabDemoSiteStack` and `LabDemoRebuildStack` in `us-east-1`. `LabDemoGithubOidcStack` is not deployed. The Contentful space is created, migrated and seeded, and the first Rebuild and the first Preview build succeeded (steps 1–13 of `docs/deploy.md`).
+
+Still pending, in `docs/deploy.md`: checking the Publish Webhook (step 14), the Contentful webhook (15), content preview URLs (16), the first publish (17) and measuring publish to live. Until the webhook is wired, publishing in Contentful starts no Rebuild. The owner deploys from their own terminal with short-lived AWS SSO sessions; agents have no AWS credentials.
 
 To regenerate the fixture images from the portfolio repo: `npm run fixtures:images -w web -- /path/to/juanton-dev-portfolio`.
 

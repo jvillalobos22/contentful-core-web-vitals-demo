@@ -1,6 +1,6 @@
 # Going live
 
-The ordered steps to put the /lab demo on Contentful and AWS, for the owner. Nothing here has been run against a real Contentful space or AWS account: the build machine has neither credentials nor the AWS CLI. Every step that can run offline was run on 2026-12-03, and each step says how it was checked.
+The ordered steps to put the /lab demo on Contentful and AWS, for the owner. Every step that can run offline was run on 2026-12-03. On 2026-12-05 the owner ran steps 1–13 against the real Contentful space and AWS account, from commit `2b002a9`: the site is live at <https://diofnk82bfv3a.cloudfront.net/lab/>. Steps 14–17 and "Measure publish to live" are still to run. Each step says how it was checked.
 
 | Step | Checked how |
 | --- | --- |
@@ -10,7 +10,8 @@ The ordered steps to put the /lab demo on Contentful and AWS, for the owner. Not
 | The source archive (step 12) | Run: `git archive` → unzip into an empty directory → `npm ci && npm run build`, the Rebuild's commands. 11 HTML files in `web/dist` |
 | `cdk list`, `cdk synth` | Run: 4 stacks. Output names and secret shapes below are read from the synthesized templates and `infra/lib/*.ts` |
 | The `--secret-string` values (step 11) | Run with dummy values through `JSON.parse`: keys `spaceId` + `deliveryToken`, and `spaceId` + `previewToken` |
-| Everything that calls AWS or the Contentful web app | Not run |
+| Steps 1–13 against the real space and account | Run on 2026-12-05: space created, migrated and seeded; tokens in Secrets Manager; `source.zip` uploaded; the first Rebuild and the first Preview build `SUCCEEDED` |
+| Steps 14–17, "Measure publish to live" | Not run yet |
 
 Run every command from the repo root unless it says `cd infra`. Commands that read a stack output use this helper; paste it into the shell first:
 
@@ -94,13 +95,17 @@ Optional, under the machine's heavy-work rule: `npm run measure -- real-space` r
 
 ### 7. Credentials
 
-On your machine, with the account's admin user or SSO profile:
+On your machine, sign in with a short-lived IAM Identity Center (SSO) session, not stored access keys. Set up a profile once, then sign in for each session:
 
 ```sh
-aws configure                    # or: aws configure sso
+aws configure sso                # once: SSO start URL, region, account, admin role; name the profile
+export AWS_PROFILE=<profile>
+aws sso login                    # opens the browser; the session expires on its own
 export AWS_DEFAULT_REGION=us-east-1
 aws sts get-caller-identity      # the portfolio's account id
 ```
+
+Run `aws sso logout` when you're done.
 
 ### 8. Bootstrap CDK (once per account and region)
 
@@ -288,4 +293,4 @@ Leave `CDKToolkit`: the workout tracker uses it. In Contentful, delete the webho
 
 - **Subdomain or `/lab` on the main site?** Today the demo is on its own `cloudfront.net` name (ADR 0003). A subdomain needs a Route 53 record, an ACM certificate in `us-east-1` and aliases on this distribution, which keeps its logical id. `juanvillalobos.me/lab` needs a behaviour on the portfolio's distribution pointing at this bucket, a change in the portfolio repo. Either answer gets a new ADR superseding ADR 0003's domain part.
 - **Which case studies?** The Fixture Space holds the two Medi-Cal projects from the portfolio (Public Website, Provider Portal). Confirm them or name others; a change is an edit to `web/src/content/fixtures/space.ts` and a reseed, or an edit in the web app.
-- **When the repo goes to GitHub**: `.github/workflows/check.yml` starts running on pull requests and pushes to `main` (require its `check` job in branch protection), and two infra steps follow, both in infra/README.md: "Moving the source to GitHub" (no more step 12) and "OIDC subject" (fill the repo id, deploy `LabDemoGithubOidcStack`).
+- **Now that the repo is on GitHub** (`jvillalobos22/contentful-page-builder-demo`, private): `.github/workflows/check.yml` runs on pull requests and pushes to `main` (require its `check` job in branch protection). Two infra steps are still to do, both in infra/README.md: "Moving the source to GitHub" (no more step 12) and "OIDC subject" (fill the repo id, deploy `LabDemoGithubOidcStack`).
