@@ -11,7 +11,7 @@ Every stack id starts with `LabDemo`, so nothing here collides with the portfoli
 | `LabDemoSiteStack` | Private S3 bucket behind CloudFront (Origin Access Control, HTTPS only), no custom domain. A viewer-request CloudFront Function maps Page URLs to the static export's files ([Page paths](#page-paths)). Caching per [Caching](#caching). Security headers (nosniff, `X-Frame-Options: DENY`, strict-origin-when-cross-origin, HSTS one year). A missing object (403 under OAC, or 404) gets `/404.html` with status 404. `/rum` goes to the Field Vitals Lambda ([Field Vitals](#field-vitals)). A `BucketDeployment` uploads the local `web/dist` on deploy. A monthly cost budget ([Budget alert email](#budget-alert-email)). The Preview's own bucket and distribution, built by the same code, with `X-Robots-Tag: noindex, nofollow` on every response ([Preview path](#preview-path)). Outputs `SiteUrl`, `DistributionDomainName`, `DistributionId`, `BucketName`, `PreviewUrl`, `PreviewDistributionId`, `PreviewBucketName`. | Hand |
 | `LabDemoSecretsStack` | Three Secrets Manager secrets, all `RETAIN`: `ContentfulDeliverySecret` (JSON `{"spaceId","deliveryToken"}`, read by the Rebuild), `ContentfulPreviewSecret` (JSON `{"spaceId","previewToken"}`, read by the Preview build only, so the Rebuild can't read drafts), `WebhookSecret` (48 random alphanumerics, generated). Outputs each ARN. | Hand |
 | `LabDemoRebuildStack` | The publish and preview paths: the Publish Webhook (a Node 22 Lambda behind a public function URL), the `LabDemoRebuild` CodeBuild project and the `LabDemoPreview` one. Both projects build from a zip of the repo in this stack's versioned `SourceBucket` (default), or GitHub. Every log group keeps 30 days. Outputs `WebhookUrl`, `RebuildProjectName`, `PreviewProjectName`, `SourceArchiveUri`. See [Publish path](#publish-path) and [Preview path](#preview-path). | Hand |
-| `LabDemoGithubOidcStack` | The `labdemo-github-deploy` role a later CI deploys with. It trusts only `main` of `jvillalobos22/contentful-page-builder-demo`, by GitHub's immutable OIDC subject, and may only assume the CDK bootstrap roles. It imports the account's existing GitHub OIDC provider (the workout tracker's `GithubOidcStack` owns it; an account has one per URL). The repo id is `0` until the repo exists on GitHub, so nothing can assume the role yet ([OIDC subject](#oidc-subject)). | Hand, once CI exists |
+| `LabDemoGithubOidcStack` | The `labdemo-github-deploy` role a later CI deploys with. It trusts only `main` of `jvillalobos22/contentful-core-web-vitals-demo`, by GitHub's immutable OIDC subject, and may only assume the CDK bootstrap roles. It imports the account's existing GitHub OIDC provider (the workout tracker's `GithubOidcStack` owns it; an account has one per URL). The repo id is `0` until the repo exists on GitHub, so nothing can assume the role yet ([OIDC subject](#oidc-subject)). | Hand, once CI exists |
 
 `lib/app.test.ts` locks the stack names, and `lib/site-stack.test.ts` locks the live distribution's logical id: a replaced distribution moves the site to a new `cloudfront.net` name.
 
@@ -113,15 +113,15 @@ The ordered go-live steps, from creating the Contentful space to wiring its webh
 
 ### Moving the source to GitHub
 
-Once the repo is on GitHub, connect CodeBuild to GitHub once in the console (CodeBuild → Settings → Source providers), set `source` in `lib/app.ts` to `{ kind: "github", owner: "jvillalobos22", repo: "contentful-page-builder-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. The source upload (docs/deploy.md, step 12) goes away. The source bucket is retained; delete it by hand.
+Once the repo is on GitHub, connect CodeBuild to GitHub once in the console (CodeBuild → Settings → Source providers), set `source` in `lib/app.ts` to `{ kind: "github", owner: "jvillalobos22", repo: "contentful-core-web-vitals-demo", branch: "main" }`, and redeploy `LabDemoRebuildStack`. The source upload (docs/deploy.md, step 12) goes away. The source bucket is retained; delete it by hand.
 
 ## OIDC subject
 
 The deploy role matches GitHub's immutable subject format, `repo:<owner>@<owner-id>/<repo>@<repo-id>:ref:refs/heads/main`, like the workout tracker. Once the repo is on GitHub:
 
 ```sh
-gh api repos/jvillalobos22/contentful-page-builder-demo --jq '.owner.id, .id'
-gh api repos/jvillalobos22/contentful-page-builder-demo/actions/oidc/customization/sub
+gh api repos/jvillalobos22/contentful-core-web-vitals-demo --jq '.owner.id, .id'
+gh api repos/jvillalobos22/contentful-core-web-vitals-demo/actions/oidc/customization/sub
 # expect "use_immutable_subject":true and a sub_claim_prefix with both @<id> parts
 ```
 
